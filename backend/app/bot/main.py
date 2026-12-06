@@ -1,4 +1,4 @@
-﻿"""aiogram 3 bot for JACKPOT CASINO (NetGram API)."""
+"""aiogram 3 bot for JACKPOT CASINO (NetGram API)."""
 
 from __future__ import annotations
 
@@ -42,6 +42,9 @@ REFERRAL_REWARD = 10
 
 session = AiohttpSession(api=TelegramAPIServer.from_base(BOT_API_BASE))
 dp = Dispatcher(storage=MemoryStorage())
+
+# ГЛОБАЛЬНАЯ ПЕРЕМЕННАЯ БОТА (добавлено для импорта в main.py)
+bot = Bot(token=BOT_TOKEN, session=session)
 
 
 class AdminStates(StatesGroup):
@@ -93,14 +96,10 @@ async def on_bot_error(event: ErrorEvent, bot: Bot) -> bool:
     return True
 
 
-def create_bot() -> Bot:
-    return Bot(token=BOT_TOKEN, session=session)
-
-
 def play_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="рџЋ® РћС‚РєСЂС‹С‚СЊ РєР°Р·РёРЅРѕ", web_app=WebAppInfo(url=WEBAPP_URL))],
+            [InlineKeyboardButton(text="🎮 Открыть казино", web_app=WebAppInfo(url=WEBAPP_URL))],
         ]
     )
 
@@ -108,9 +107,9 @@ def play_keyboard() -> InlineKeyboardMarkup:
 def admin_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="Р’С‹РґР°С‚СЊ Р·РІРµР·РґС‹"), KeyboardButton(text="Р—Р°Р±СЂР°С‚СЊ Р·РІРµР·РґС‹")],
-            [KeyboardButton(text="РР·РјРµРЅРёС‚СЊ С€Р°РЅСЃ"), KeyboardButton(text="РЎРґРµР»Р°С‚СЊ СЂР°СЃСЃС‹Р»РєСѓ")],
-            [KeyboardButton(text="РћС‚РјРµРЅР°")],
+            [KeyboardButton(text="Выдать звезды"), KeyboardButton(text="Забрать звезды")],
+            [KeyboardButton(text="Изменить шанс"), KeyboardButton(text="Сделать рассылку")],
+            [KeyboardButton(text="Отмена")],
         ],
         resize_keyboard=True,
     )
@@ -122,36 +121,13 @@ def chance_keyboard() -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton(text="+", callback_data="chance:+"),
                 InlineKeyboardButton(text="-", callback_data="chance:-"),
-                InlineKeyboardButton(text="РЎР±СЂРѕСЃ", callback_data="chance:reset"),
+                InlineKeyboardButton(text="Сброс", callback_data="chance:reset"),
             ]
         ]
     )
 
 
-def welcome_text(user: User, is_new: bool) -> str:
-    name = user.first_name or "РёРіСЂРѕРє"
-    if is_new:
-        return (
-            f"Р”РѕР±СЂРѕ РїРѕР¶Р°Р»РѕРІР°С‚СЊ РІ JACKPOT CASINO, {name}!\n\n"
-            "РџСЏС‚СЊ СЃС‚РѕР»РѕРІ, Р·РІС‘Р·РґС‹ РІРјРµСЃС‚Рѕ С„РёС€РµРє. РћС‚РєСЂС‹РІР°Р№С‚Рµ РєРµР№СЃС‹, Р»РѕРІРёС‚Рµ РєСЂР°С€, "
-            "СЃРѕР±РёСЂР°Р№С‚Рµ Р°Р»РјР°Р·С‹ РІ РјРёРЅР°С….\n\n"
-            "Р–РјРёС‚Рµ В«РРіСЂР°С‚СЊВ», С‡С‚РѕР±С‹ РѕС‚РєСЂС‹С‚СЊ РїСЂРёР»РѕР¶РµРЅРёРµ."
-        )
-    return (
-        f"РЎ РІРѕР·РІСЂР°С‰РµРЅРёРµРј, {name}!\n\n"
-        f"Р‘Р°Р»Р°РЅСЃ: {user.balance} в…\n"
-        f"РњР°РєСЃРёРјР°Р»СЊРЅС‹Р№ РІС‹РёРіСЂС‹С€: {user.max_win} в…\n\n"
-        "Р–РјРёС‚Рµ В«РРіСЂР°С‚СЊВ», С‡С‚РѕР±С‹ РІРµСЂРЅСѓС‚СЊСЃСЏ Р·Р° СЃС‚РѕР»."
-    )
-
-
 async def upsert_user(telegram_user, referral_id: int | None = None) -> tuple[User, bool, int | None]:
-    """Create or update a user without racing on the primary key.
-
-    `merge` performs a SELECT by id and only inserts when the row is absent.
-    IntegrityError can still happen when two updates race, so the whole block
-    is retried with a fresh session.
-    """
     for attempt in range(3):
         async with SessionLocal() as db:
             try:
@@ -189,7 +165,7 @@ async def upsert_user(telegram_user, referral_id: int | None = None) -> tuple[Us
                                 wager=0,
                                 multiplier=0.0,
                                 payout=REFERRAL_REWARD,
-                                prize="Р РµС„РµСЂР°Р»",
+                                prize="Реферал",
                                 detail={"invited_id": telegram_user.id},
                             )
                         )
@@ -223,7 +199,7 @@ async def on_start(message: Message, command: CommandObject) -> None:
         logger.info("referral reward user=%s inviter=%s", user.id, inviter_rewarded)
 
     await safe_answer(message, 
-        "рџ‘‹ Р”РћР‘Р Рћ РџРћР–РђР›РћР’РђРўР¬ Р’ <b>JACKPOT CASINO</b> рџЋ°",
+        "👋 ДОБРО ПОЖАЛОВАТЬ В <b>JACKPOT CASINO</b> 🎰",
         reply_markup=play_keyboard(),
         parse_mode="HTML",
     )
@@ -234,7 +210,7 @@ async def on_pre_checkout(query: PreCheckoutQuery) -> None:
     async with SessionLocal() as db:
         user = await db.get(User, query.from_user.id)
     banned = bool(user and user.is_banned)
-    await safe_answer(query, ok=not banned, error_message="РђРєРєР°СѓРЅС‚ Р·Р°Р±Р»РѕРєРёСЂРѕРІР°РЅ" if banned else "")
+    await safe_answer(query, ok=not banned, error_message="Аккаунт заблокирован" if banned else "")
     logger.info("pre_checkout user=%s amount=%s ok=%s", query.from_user.id, query.total_amount, not banned)
 
 
@@ -268,14 +244,9 @@ async def on_successful_payment(message: Message) -> None:
 
     logger.info("successful_payment user=%s stars=%s charge=%s", message.from_user.id, stars, payment.telegram_payment_charge_id)
     await safe_answer(message, 
-        f"РџРѕРїРѕР»РЅРµРЅРёРµ РЅР° {stars} в… РїСЂРѕС€Р»Рѕ.\nР‘Р°Р»Р°РЅСЃ: {balance} в…\n\nРЈРґР°С‡Рё Р·Р° СЃС‚РѕР»Р°РјРё.",
+        f"Пополнение на {stars} ⭐ прошло.\nБаланс: {balance} ⭐\n\nУдачи за столами.",
         reply_markup=play_keyboard(),
     )
-
-
-# ---------------------------------------------------------------------------
-# Admin panel in Telegram
-# ---------------------------------------------------------------------------
 
 
 def is_admin(user_id: int) -> bool:
@@ -320,14 +291,14 @@ async def admin_chance_change(admin_id: int, target_id: int, mode: str) -> float
 
 async def ask_id(message: Message, state: FSMContext, next_state: State) -> None:
     await state.set_state(next_state)
-    await safe_answer(message, "Р’РІРµРґРёС‚Рµ ID РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ:")
+    await safe_answer(message, "Введите ID пользователя:")
 
 
 async def parse_id(message: Message, state: FSMContext, next_state: State) -> int | None:
     try:
         target_id = int(message.text.strip())
     except (ValueError, AttributeError):
-        await safe_answer(message, "РќСѓР¶РµРЅ С‡РёСЃР»РѕРІРѕР№ ID. РџРѕРїСЂРѕР±СѓР№С‚Рµ РµС‰С‘ СЂР°Р·:")
+        await safe_answer(message, "Нужен числовой ID. Попробуйте ещё раз:")
         return None
     await state.update_data(target_id=target_id)
     await state.set_state(next_state)
@@ -337,31 +308,31 @@ async def parse_id(message: Message, state: FSMContext, next_state: State) -> in
 @dp.message(Command("admin"))
 async def cmd_admin(message: Message, state: FSMContext) -> None:
     if message.from_user is None or not is_admin(message.from_user.id):
-        await safe_answer(message, "РЈ РІР°СЃ РЅРµС‚ РїСЂР°РІ")
+        await safe_answer(message, "У вас нет прав")
         return
     await state.clear()
-    await safe_answer(message, "РђРґРјРёРЅ-РїР°РЅРµР»СЊ JACKPOT CASINO", reply_markup=admin_keyboard())
+    await safe_answer(message, "Админ-панель JACKPOT CASINO", reply_markup=admin_keyboard())
     logger.info("admin panel opened by %s", message.from_user.id)
 
 
-@dp.message(F.text == "РћС‚РјРµРЅР°")
+@dp.message(F.text == "Отмена")
 async def admin_cancel(message: Message, state: FSMContext) -> None:
     await state.clear()
-    await safe_answer(message, "РћС‚РјРµРЅРµРЅРѕ", reply_markup=ReplyKeyboardRemove())
+    await safe_answer(message, "Отменено", reply_markup=ReplyKeyboardRemove())
 
 
-@dp.message(F.text == "Р’С‹РґР°С‚СЊ Р·РІРµР·РґС‹")
+@dp.message(F.text == "Выдать звезды")
 async def admin_grant_start(message: Message, state: FSMContext) -> None:
     if message.from_user is None or not is_admin(message.from_user.id):
-        await safe_answer(message, "РЈ РІР°СЃ РЅРµС‚ РїСЂР°РІ")
+        await safe_answer(message, "У вас нет прав")
         return
     await ask_id(message, state, AdminStates.grant_id)
 
 
-@dp.message(F.text == "Р—Р°Р±СЂР°С‚СЊ Р·РІРµР·РґС‹")
+@dp.message(F.text == "Забрать звезды")
 async def admin_take_start(message: Message, state: FSMContext) -> None:
     if message.from_user is None or not is_admin(message.from_user.id):
-        await safe_answer(message, "РЈ РІР°СЃ РЅРµС‚ РїСЂР°РІ")
+        await safe_answer(message, "У вас нет прав")
         return
     await ask_id(message, state, AdminStates.take_id)
 
@@ -369,13 +340,13 @@ async def admin_take_start(message: Message, state: FSMContext) -> None:
 @dp.message(AdminStates.grant_id)
 async def admin_grant_id(message: Message, state: FSMContext) -> None:
     if await parse_id(message, state, AdminStates.grant_amount) is not None:
-        await safe_answer(message, "Р’РІРµРґРёС‚Рµ СЃСѓРјРјСѓ Рє РЅР°С‡РёСЃР»РµРЅРёСЋ:")
+        await safe_answer(message, "Введите сумму к начислению:")
 
 
 @dp.message(AdminStates.take_id)
 async def admin_take_id(message: Message, state: FSMContext) -> None:
     if await parse_id(message, state, AdminStates.take_amount) is not None:
-        await safe_answer(message, "Р’РІРµРґРёС‚Рµ СЃСѓРјРјСѓ Рє СЃРїРёСЃР°РЅРёСЋ:")
+        await safe_answer(message, "Введите сумму к списанию:")
 
 
 @dp.message(AdminStates.grant_amount)
@@ -387,14 +358,14 @@ async def admin_grant_amount(message: Message, state: FSMContext) -> None:
         if amount <= 0:
             raise ValueError
     except (ValueError, AttributeError):
-        await safe_answer(message, "РќСѓР¶РЅР° РїРѕР»РѕР¶РёС‚РµР»СЊРЅР°СЏ СЃСѓРјРјР°:")
+        await safe_answer(message, "Нужна положительная сумма:")
         return
     target_id = int((await state.get_data()).get("target_id", 0))
     balance = await admin_balance_change(message.from_user.id, target_id, amount, "grant")
     if balance is None:
-        await safe_answer(message, "РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РЅРµ РЅР°Р№РґРµРЅ")
+        await safe_answer(message, "Пользователь не найден")
     else:
-        await safe_answer(message, f"РќР°С‡РёСЃР»РµРЅРѕ {amount} в…. Р‘Р°Р»Р°РЅСЃ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ {target_id}: {balance} в…")
+        await safe_answer(message, f"Начислено {amount} ⭐. Баланс пользователя {target_id}: {balance} ⭐")
     await state.clear()
 
 
@@ -407,21 +378,21 @@ async def admin_take_amount(message: Message, state: FSMContext) -> None:
         if amount <= 0:
             raise ValueError
     except (ValueError, AttributeError):
-        await safe_answer(message, "РќСѓР¶РЅР° РїРѕР»РѕР¶РёС‚РµР»СЊРЅР°СЏ СЃСѓРјРјР°:")
+        await safe_answer(message, "Нужна положительная сумма:")
         return
     target_id = int((await state.get_data()).get("target_id", 0))
     balance = await admin_balance_change(message.from_user.id, target_id, -amount, "take")
     if balance is None:
-        await safe_answer(message, "РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РЅРµ РЅР°Р№РґРµРЅ РёР»Рё РЅРµРґРѕСЃС‚Р°С‚РѕС‡РЅРѕ Р·РІС‘Р·Рґ")
+        await safe_answer(message, "Пользователь не найден или недостаточно звёзд")
     else:
-        await safe_answer(message, f"РЎРїРёСЃР°РЅРѕ {amount} в…. Р‘Р°Р»Р°РЅСЃ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ {target_id}: {balance} в…")
+        await safe_answer(message, f"Списано {amount} ⭐. Баланс пользователя {target_id}: {balance} ⭐")
     await state.clear()
 
 
-@dp.message(F.text == "РР·РјРµРЅРёС‚СЊ С€Р°РЅСЃ")
+@dp.message(F.text == "Изменить шанс")
 async def admin_chance_start(message: Message, state: FSMContext) -> None:
     if message.from_user is None or not is_admin(message.from_user.id):
-        await safe_answer(message, "РЈ РІР°СЃ РЅРµС‚ РїСЂР°РІ")
+        await safe_answer(message, "У вас нет прав")
         return
     await ask_id(message, state, AdminStates.chance_id)
 
@@ -434,43 +405,43 @@ async def admin_chance_id(message: Message, state: FSMContext) -> None:
     async with SessionLocal() as db:
         user = await db.get(User, target_id)
         if user is None:
-            await safe_answer(message, "РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РЅРµ РЅР°Р№РґРµРЅ")
+            await safe_answer(message, "Пользователь не найден")
             await state.clear()
             return
         current = round(float(user.win_chance_mod or 1.5), 1)
-    await safe_answer(message, f"ID {target_id} В· С‚РµРєСѓС‰РёР№ С€Р°РЅСЃ: {current}%. Р’С‹Р±РµСЂРёС‚Рµ РґРµР№СЃС‚РІРёРµ:", reply_markup=chance_keyboard())
+    await safe_answer(message, f"ID {target_id} · текущий шанс: {current}%. Выберите действие:", reply_markup=chance_keyboard())
 
 
 @dp.callback_query(F.data.startswith("chance:"))
 async def admin_chance_button(callback: CallbackQuery, state: FSMContext) -> None:
     if callback.from_user is None or not is_admin(callback.from_user.id):
-        await safe_answer(callback, "РЈ РІР°СЃ РЅРµС‚ РїСЂР°РІ", show_alert=True)
+        await safe_answer(callback, "У вас нет прав", show_alert=True)
         return
     target_id = int((await state.get_data()).get("target_id", 0))
     mode = callback.data.split(":", 1)[1]
     updated = await admin_chance_change(callback.from_user.id, target_id, mode)
     if updated is None:
-        await safe_answer(callback, "РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РЅРµ РЅР°Р№РґРµРЅ", show_alert=True)
+        await safe_answer(callback, "Пользователь не найден", show_alert=True)
         return
-    await safe_answer(callback, f"РЁР°РЅСЃ {updated}%")
+    await safe_answer(callback, f"Шанс {updated}%")
     if callback.message:
-        await callback.message.edit_text(f"ID {target_id} В· С‚РµРєСѓС‰РёР№ С€Р°РЅСЃ: {updated}%")
+        await callback.message.edit_text(f"ID {target_id} · текущий шанс: {updated}%")
     await state.clear()
 
 
-@dp.message(F.text == "РЎРґРµР»Р°С‚СЊ СЂР°СЃСЃС‹Р»РєСѓ")
+@dp.message(F.text == "Сделать рассылку")
 async def admin_broadcast_start(message: Message, state: FSMContext) -> None:
     if message.from_user is None or not is_admin(message.from_user.id):
-        await safe_answer(message, "РЈ РІР°СЃ РЅРµС‚ РїСЂР°РІ")
+        await safe_answer(message, "У вас нет прав")
         return
     await state.set_state(AdminStates.broadcast_text)
-    await safe_answer(message, "Р’РІРµРґРёС‚Рµ С‚РµРєСЃС‚ СЂР°СЃСЃС‹Р»РєРё:")
+    await safe_answer(message, "Введите текст рассылки:")
 
 
 @dp.message(AdminStates.broadcast_text)
 async def admin_broadcast_send(message: Message, bot: Bot, state: FSMContext) -> None:
     if message.from_user is None or not is_admin(message.from_user.id):
-        await safe_answer(message, "РЈ РІР°СЃ РЅРµС‚ РїСЂР°РІ")
+        await safe_answer(message, "У вас нет прав")
         await state.clear()
         return
     text = message.text or ""
@@ -497,25 +468,25 @@ async def admin_broadcast_send(message: Message, bot: Bot, state: FSMContext) ->
             await asyncio.sleep(0.5)
 
     logger.info("admin=%s broadcast sent=%s total=%s", message.from_user.id, sent, len(user_ids))
-    await safe_answer(message, f"Р Р°СЃСЃС‹Р»РєР° РѕС‚РїСЂР°РІР»РµРЅР°: {sent} РёР· {len(user_ids)}")
+    await safe_answer(message, f"Рассылка отправлена: {sent} из {len(user_ids)}")
     await state.clear()
 
 
 @dp.callback_query(F.data.startswith("wd_paid:"))
 async def withdrawal_paid(callback: CallbackQuery) -> None:
     if callback.from_user is None or not is_admin(callback.from_user.id):
-        await safe_answer(callback, "РЈ РІР°СЃ РЅРµС‚ РїСЂР°РІ", show_alert=True)
+        await safe_answer(callback, "У вас нет прав", show_alert=True)
         return
     try:
         withdrawal_id = int(callback.data.split(":", 1)[1])
     except (ValueError, IndexError):
-        await safe_answer(callback, "РќРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ ID Р·Р°СЏРІРєРё", show_alert=True)
+        await safe_answer(callback, "Некорректный ID заявки", show_alert=True)
         return
 
     async with SessionLocal() as db:
         withdrawal = await db.get(Withdrawal, withdrawal_id)
         if withdrawal is None:
-            await safe_answer(callback, "Р—Р°СЏРІРєР° РЅРµ РЅР°Р№РґРµРЅР°", show_alert=True)
+            await safe_answer(callback, "Заявка не найдена", show_alert=True)
             return
         withdrawal.status = "paid"
         admin_log(
@@ -530,16 +501,15 @@ async def withdrawal_paid(callback: CallbackQuery) -> None:
         target = withdrawal.user_id
 
     logger.info("admin=%s marked withdrawal=%s user=%s amount=%s as paid", callback.from_user.id, withdrawal_id, target, amount)
-    await safe_answer(callback, "Р’С‹РїР»Р°С‡РµРЅРѕ")
+    await safe_answer(callback, "Выплачено")
     if callback.message:
         await callback.message.edit_reply_markup(reply_markup=None)
 
 
 async def main() -> None:
     if not BOT_TOKEN:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN РЅРµ Р·Р°РґР°РЅ")
+        raise RuntimeError("TELEGRAM_BOT_TOKEN не задан")
     await init_db()
-    bot = create_bot()
     logger.info("JACKPOT CASINO bot polling via %s", BOT_API_BASE)
     await dp.start_polling(bot)
 
