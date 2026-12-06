@@ -9,7 +9,8 @@ from collections.abc import Awaitable, Callable
 from aiogram import Bot
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.exceptions import TelegramRetryAfter
+from aiogram.types import InlineKeyboardMarkup, LabeledPrice
 
 from app.config import ADMIN_IDS, BOT_API_BASE, BOT_TOKEN
 
@@ -38,23 +39,46 @@ async def send_message(
     if bot is None:
         logger.warning("notification skipped: BOT_TOKEN is not configured")
         return False
-    try:
-        await asyncio.wait_for(
-            bot.send_message(
-                chat_id=chat_id,
-                text=text,
-                reply_markup=reply_markup,
-                parse_mode=parse_mode,
-            ),
-            timeout=1.5,
-        )
-        return True
-    except asyncio.TimeoutError:
-        logger.warning("Telegram notification to %s timed out", chat_id)
-        return False
-    except Exception:
-        logger.exception("failed to send Telegram message to %s", chat_id)
-        return False
+    for attempt in range(4):
+        try:
+            await asyncio.wait_for(
+                bot.send_message(
+                    chat_id=chat_id,
+                    text=text,
+                    reply_markup=reply_markup,
+                    parse_mode=parse_mode,
+                ),
+                timeout=1.5,
+            )
+            return True
+        except TelegramRetryAfter as error:
+            wait = int(getattr(error, "retry_after", 1) or 1)
+            logger.warning("flood control to %s, retry in %ss", chat_id, wait)
+            await asyncio.sleep(wait + 0.2)
+        except asyncio.TimeoutError:
+            logger.warning("Telegram notification to %s timed out", chat_id)
+            return False
+        except Exception:
+            logger.exception("failed to send Telegram message to %s", chat_id)
+            return False
+    return False
+
+
+async def create_stars_invoice(amount: int, payload: str) -> str:
+    """Create a Telegram Stars (XTR) invoice link through aiogram."""
+    bot = get_bot()
+    if bot is None:
+        raise RuntimeError("TELEGRAM_BOT_TOKEN не настроен")
+    return await asyncio.wait_for(
+        bot.create_invoice_link(
+            title="Пополнение JACKPOT CASINO",
+            description=f"{amount} Telegram Stars",
+            payload=payload,
+            currency="XTR",
+            prices=[LabeledPrice(label=f"{amount} ★", amount=amount)],
+        ),
+        timeout=5.0,
+    )
 
 
 async def notify_admins(text: str, reply_markup: InlineKeyboardMarkup | None = None) -> bool:

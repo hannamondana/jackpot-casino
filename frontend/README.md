@@ -82,10 +82,10 @@ stays in sync with the server; the client never computes payouts.
 - **Profile** — Telegram avatar/name/ID from `initDataUnsafe.user` with a letter
   fallback, star balance plaque, `maxWin`, session stats, links to history,
   deposit and the referral screen.
-- **Deposit** — title "Пополнение от 300 звезд", presets 300 / 750 / 1000 / 3000
-  / 5000, custom amount 300–3000, `Telegram.WebApp.postEvent('web_app_open_invoice', { slug })`,
-  and the verbatim warning. The dev-stub credit is used only when the backend
-  reports `dev_mode`.
+- **Deposit** — presets, custom amount, and a real Telegram Stars invoice: the
+  frontend POSTs to `/api/wallet/deposit`, receives `invoice_link` (XTR), and
+  calls `Telegram.WebApp.openInvoice(link, callback)`; on `paid` it refreshes
+  the balance. The dev credit stub is gone.
 - **Earn** — "Пригласите друга и вы получите 10 звезд", invite link
   `https://t.me/jackpotbot/app?startapp=roulette_inviteCode{user_id}_adSegmentCodefriends`,
   copy button with a `textarea` fallback.

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useUserStore } from '@/stores/user'
+import { userApi } from '@/lib/api'
 import { formatStars } from '@/lib/format'
 import { telegramWebApp } from '@/lib/auth'
 
@@ -54,25 +55,30 @@ async function pay() {
   loading.value = true
   try {
     const app = telegramWebApp()
-    try {
-      app?.postEvent?.('web_app_open_invoice', { slug: `stars_${total}` })
-    } catch {
-      /* Desktop browsers have no invoice bridge. */
+    if (!app || typeof app.openInvoice !== 'function') {
+      error.value = 'Откройте пополнение внутри Telegram Mini App'
+      return
     }
 
-    if (user.devMode || import.meta.env.DEV) {
-      await user.devDeposit(total)
-      success.value = `Тестовое пополнение на ${formatStars(total)} ★ зачислено.`
-    } else {
-      success.value = 'Счёт выставлен в Telegram. Баланс обновится после оплаты.'
-      await user.fetchMe().catch(() => {})
+    const invoice = await userApi.createDepositInvoice(total)
+    if (!invoice?.invoice_link) {
+      error.value = 'Бэкенд не вернул ссылку на счёт'
+      return
     }
+
+    app.openInvoice(invoice.invoice_link, async (status) => {
+      if (status === 'paid') {
+        success.value = `Оплачено ${formatStars(total)} ★. Обновляем баланс…`
+        error.value = ''
+        await user.fetchMe().catch(() => {})
+      } else if (status === 'cancelled') {
+        error.value = 'Оплата отменена'
+      } else {
+        error.value = `Статус оплаты: ${status || 'неизвестен'}`
+      }
+    })
   } catch (requestError) {
-    if (requestError?.status === 403) {
-      success.value = 'Счёт выставлен в Telegram. Баланс обновится после оплаты.'
-    } else {
-      error.value = requestError?.message || 'Не удалось выставить счёт'
-    }
+    error.value = requestError?.message || 'Не удалось создать счёт'
   } finally {
     loading.value = false
   }
@@ -176,8 +182,8 @@ async function pay() {
     </ol>
 
     <p class="deposit-footnote">
-      В локальном режиме работает тестовая заглушка зачисления. На проде баланс меняет только
-      подтверждённый платёж Telegram.
+      Бэкенд создаёт счёт через aiogram createInvoiceLink (валюта XTR). Баланс меняет только
+      подтверждённый платёж — обработчик successful_payment в боте.
     </p>
   </div>
 </template>

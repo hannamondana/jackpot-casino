@@ -16,7 +16,7 @@ app/
   dependencies.py   get_current_user, require_admin, ban gate
   services.py       wallet/credit/debit, bet logging, user payloads
   api/games.py      cases, mines, crash, plinko, slots, upgrade
-  api/users.py      /api/me, /api/history, dev deposit stub, withdrawals
+  api/users.py      /api/me, /api/history, Telegram Stars (XTR) invoice, withdrawals
   api/admin.py      /api/admin/* (IDs 87, 332)
   notify.py         Telegram bridge (aiogram + aiohttp)
   api/admin.py      /api/admin/* (IDs 87, 332)
@@ -24,6 +24,16 @@ app/
 ```
 
 ## Run
+
+Root `Dockerfile` builds the Vue bundle with Node 20 and serves it from the
+FastAPI container (`FRONTEND_DIR=/app/static`, SPA fallback on any non-API path):
+
+```powershell
+docker build -t jackpot-casino .
+docker run -p 8000:8000 --env-file backend/.env jackpot-casino
+```
+
+Local split setup:
 
 ```powershell
 python -m venv .venv
@@ -43,6 +53,12 @@ Bot polling:
 ```powershell
 .\.venv\Scripts\python.exe -m app.bot.main
 ```
+
+`upsert_user` uses `await db.merge(User(...))` plus an IntegrityError retry loop,
+so repeated `/start` calls never hit `UNIQUE constraint failed: users.id`. All
+`answer` calls go through `safe_answer` / `safe_send`, which sleep
+`TelegramRetryAfter.retry_after` and retry; a global `@dp.error()` handler is a
+backstop for the same exception.
 
 `/start` sends `👋 ДОБРО ПОЖАЛОВАТЬ В <b>JACKPOT CASINO</b> 🎰` (HTML) with a
 single WebApp button «🎮 Открыть казино» pointing at `WEBAPP_URL`, and upserts

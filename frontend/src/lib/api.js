@@ -52,7 +52,7 @@ export const gamesApi = {
 export const userApi = {
   me: () => client.get('/me').then((r) => r.data),
   history: (limit = 50) => client.get('/history', { params: { limit } }).then((r) => r.data),
-  devDeposit: (amount) => client.post('/wallet/deposit', { amount }).then((r) => r.data),
+  createDepositInvoice: (amount) => client.post('/wallet/deposit', { amount }).then((r) => r.data),
   withdraw: (amount) => client.post('/wallet/withdraw', { amount }).then((r) => r.data),
 }
 

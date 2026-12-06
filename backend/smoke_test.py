@@ -44,8 +44,13 @@ async def fake_notify_admins(*args, **kwargs) -> bool:
     return True
 
 
+async def fake_create_invoice(amount: int, payload: str) -> str:
+    return f"https://t.me/invoice/{payload}"
+
+
 admin_module.send_message = fake_send_message
 users_module.notify_admins = fake_notify_admins
+users_module.create_stars_invoice = fake_create_invoice
 
 DEV_HEADERS = {"X-Dev-Token": "test-dev-token", "X-Dev-User-Id": "1"}
 ADMIN_HEADERS = {"X-Dev-Token": "test-dev-token", "X-Dev-User-Id": "87"}
@@ -89,7 +94,7 @@ def run(client: TestClient) -> None:
     check(allowed.json()["count"] >= 1, "admin sees no users")
     print("admin gate ok")
 
-    # --- admin balance + deposit stub -------------------------------------
+    # --- admin balance + Stars invoice -------------------------------------
     topup = client.post(
         "/api/admin/balance",
         headers=ADMIN_HEADERS,
@@ -100,8 +105,14 @@ def run(client: TestClient) -> None:
 
     deposit = client.post("/api/wallet/deposit", headers=DEV_HEADERS, json={"amount": 300})
     check(deposit.status_code == 200, deposit.text)
-    check(deposit.json()["balance"] == 5300, "dev deposit not credited")
-    print("wallet ok")
+    invoice = deposit.json()
+    check(invoice["currency"] == "XTR", "invoice currency is not XTR")
+    check(invoice["amount"] == 300, "invoice amount mismatch")
+    check(invoice["invoice_link"].startswith("https://t.me/invoice/"), "invoice link missing")
+    check(invoice["balance"] == 5000, "invoice credited balance without payment")
+    too_small = client.post("/api/wallet/deposit", headers=DEV_HEADERS, json={"amount": 299})
+    check(too_small.status_code == 422, "deposit below minimum accepted")
+    print("wallet + Stars invoice ok")
 
     # --- admin panel + withdrawal -----------------------------------------
     start_chance = client.get("/api/admin/winchance", headers=ADMIN_HEADERS, params={"user_id": 1})
@@ -276,7 +287,7 @@ def run(client: TestClient) -> None:
     history = client.get("/api/history", headers=DEV_HEADERS)
     check(history.status_code == 200, history.text)
     games = {row["game"] for row in history.json()["items"]}
-    check({"case", "mines", "deposit"}.issubset(games), "history is missing entries")
+    check({"case", "mines", "upgrade"}.issubset(games), "history is missing entries")
     print("mines + history ok")
 
     # --- crash / plinko / slots -------------------------------------------
@@ -333,18 +344,6 @@ def run(client: TestClient) -> None:
     finally:
         config.PRODUCTION = original_production
     print("initData + production bypass ok")
-
-    # Dev deposit must be disabled in production.
-    import app.api.users as users_module
-
-    original_users_production = users_module.PRODUCTION
-    users_module.PRODUCTION = True
-    try:
-        prod_deposit = client.post("/api/wallet/deposit", headers=DEV_HEADERS, json={"amount": 300})
-        check(prod_deposit.status_code == 403, "dev deposit survived production flag")
-    finally:
-        users_module.PRODUCTION = original_users_production
-    print("deposit production gate ok")
 
 
 if __name__ == "__main__":

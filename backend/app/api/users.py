@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -14,8 +15,8 @@ from app.config import MAX_DEPOSIT, MIN_DEPOSIT, PRODUCTION
 from app.database import get_session
 from app.dependencies import ensure_not_banned, get_current_user
 from app.models import Bet, User, Withdrawal
-from app.notify import notify_admins
-from app.services import iso, record_bet, user_payload, user_stats
+from app.notify import create_stars_invoice, notify_admins
+from app.services import iso, user_payload, user_stats
 
 router = APIRouter(prefix="/api", tags=["player"])
 logger = logging.getLogger("jackpot.wallet")
@@ -68,37 +69,41 @@ async def history(
 
 
 @router.post("/wallet/deposit")
-async def dev_deposit(
+async def create_deposit_invoice(
     request: DepositRequest,
     user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session),
 ) -> dict:
-    """Test-only balance top-up. Hard-disabled in production builds."""
-    if PRODUCTION:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Пополнение доступно только через Telegram Stars",
-        )
-    ensure_not_banned(user)
+    """Create a real Telegram Stars (XTR) invoice link.
 
-    user.balance = int(user.balance) + request.amount
-    record_bet(
-        session,
-        user.id,
-        game="deposit",
-        wager=0,
-        multiplier=0.0,
-        payout=request.amount,
-        prize="Дев-пополнение",
-        detail={"source": "dev_stub"},
-    )
-    await session.commit()
-    await session.refresh(user)
+    Nothing is credited here. `successful_payment` in the bot adds stars to the
+    balance after Telegram confirms the payment.
+    """
+    ensure_not_banned(user)
+    if request.amount < MIN_DEPOSIT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Минимальное пополнение — {MIN_DEPOSIT} звёзд",
+        )
+
+    payload = f"deposit_{user.id}_{request.amount}_{uuid.uuid4().hex[:8]}"
+    try:
+        invoice_link = await create_stars_invoice(request.amount, payload)
+    except RuntimeError as error:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from error
+    except Exception as error:
+        logger.exception("failed to create XTR invoice for user=%s", user.id)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Не удалось создать счёт Telegram Stars",
+        ) from error
+
+    logger.info("invoice created user=%s amount=%s payload=%s", user.id, request.amount, payload)
     return {
+        "invoice_link": invoice_link,
+        "amount": request.amount,
+        "currency": "XTR",
+        "payload": payload,
         "balance": int(user.balance),
-        "max_win": int(user.max_win),
-        "credited": request.amount,
-        "dev_mode": True,
     }
 
 
