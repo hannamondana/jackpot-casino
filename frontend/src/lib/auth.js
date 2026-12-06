@@ -9,31 +9,16 @@ export function telegramUser() {
 export function getInitData() {
   const app = telegramWebApp();
   
-  // 1. Пробуем стандартный способ (после решетки #)
+  // 1. Пробуем взять данные из объекта
   if (app?.initData) {
     return app.initData;
   }
 
-  // 2. Костыль для NetGram (данные в URL после знака ?)
+  // 2. Если нет — вытаскиваем прямо из URL (для NetGram)
   const urlParams = new URLSearchParams(window.location.search);
   const tgData = urlParams.get('tgWebAppData');
   
   if (tgData) {
-    // Принудительно сохраняем данные в объект WebApp
-    if (app && !app.initData) {
-      Object.defineProperty(app, 'initData', { value: tgData, writable: false });
-      
-      const unsafe = {};
-      new URLSearchParams(tgData).forEach((val, key) => {
-        if (key === 'user') {
-          try { unsafe[key] = JSON.parse(val); } catch(e) { unsafe[key] = val; }
-        } else {
-          unsafe[key] = val;
-        }
-      });
-      Object.defineProperty(app, 'initDataUnsafe', { value: unsafe, writable: false });
-      console.log("[NetGram Hack] initData восстановлен из URL!");
-    }
     return tgData;
   }
 
@@ -58,10 +43,7 @@ export function initTelegram() {
     app.expand()
     app.setHeaderColor?.('#0b0703')
     app.setBackgroundColor?.('#0b0703')
-    
-    // Вызываем getInitData, чтобы сработал костыль (подменил данные)
-    getInitData()
-  } catch {
+  } catch (e) {
     /* running outside Telegram */
   }
 }
