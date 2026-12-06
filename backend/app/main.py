@@ -16,9 +16,7 @@ from app.api.games import router as games_router
 from app.api.users import router as users_router
 from app.database import init_db
 from app.notify import close_bot
-
-# Импортируем бота и диспетчер (убедись, что в app/bot/main.py они называются именно так)
-from app.bot.main import bot, dp
+from app.bot.main import bot, dp # ИМПОРТ БОТА
 
 
 @asynccontextmanager
@@ -26,12 +24,12 @@ async def lifespan(_: FastAPI):
     # 1. Инициализация БД
     await init_db()
     
-    # 2. Запуск бота в фоновом режиме
+    # 2. Запуск бота в фоне
     polling_task = asyncio.create_task(dp.start_polling(bot))
     
     yield
     
-    # 3. Остановка бота при выключении
+    # 3. Остановка бота
     polling_task.cancel()
     await bot.session.close()
     await close_bot()
@@ -66,7 +64,6 @@ app.add_middleware(
     max_age=600,
 )
 
-# Сначала подключаем API-роуты
 app.include_router(games_router)
 app.include_router(users_router)
 app.include_router(admin_router)
@@ -81,7 +78,6 @@ def api_health() -> dict[str, str]:
     return {"status": "ok", "service": "JACKPOT CASINO API", "version": "2.0.0"}
 
 
-# Раздача статики (Фронтенд)
 FRONTEND_DIR = "/app/static"
 
 if os.path.exists(FRONTEND_DIR):
