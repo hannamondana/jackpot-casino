@@ -1,15 +1,53 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useUserStore } from '@/stores/user'
-import { getInitData, initTelegram } from '@/lib/auth'
+import { initTelegram } from '@/lib/auth'
 import { useSound } from '@/lib/sound'
 
 const user = useUserStore()
 const { playClick } = useSound()
 
-const externalAccess = computed(() => !import.meta.env.DEV && !getInitData())
+// Реактивная переменная для проверки
+const hasInitData = ref(false)
+const isDev = !import.meta.env.DEV
+
+function checkTelegramData() {
+  const tg = window.Telegram?.WebApp;
+  
+  // 1. Если данные есть стандартно
+  if (tg && tg.initData) {
+    hasInitData.value = true;
+    return;
+  }
+
+  // 2. Костыль для NetGram: данные в URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const tgData = urlParams.get('tgWebAppData');
+  
+  if (tgData) {
+    hasInitData.value = true;
+    if (tg) {
+      // Подсовываем данные, чтобы остальные модули видели их
+      Object.defineProperty(tg, 'initData', { value: tgData, writable: false });
+      const unsafe = {};
+      new URLSearchParams(tgData).forEach((val, key) => {
+        if (key === 'user') {
+          try { unsafe[key] = JSON.parse(val); } catch(e) { unsafe[key] = val; }
+        } else {
+          unsafe[key] = val;
+        }
+      });
+      Object.defineProperty(tg, 'initDataUnsafe', { value: unsafe, writable: false });
+    }
+  } else {
+    hasInitData.value = false;
+  }
+}
+
+// Проверяем доступ (если не в dev и нет данных — показываем заглушку)
+const externalAccess = computed(() => isDev && !hasInitData.value)
 
 function onPointerDown(event) {
   const target = event.target
@@ -29,7 +67,12 @@ async function bootstrap() {
 
 onMounted(() => {
   document.addEventListener('pointerdown', onPointerDown, { passive: true })
-  bootstrap()
+  
+  // Даем SDK 200мс на инициализацию, потом проверяем данные
+  setTimeout(() => {
+    checkTelegramData();
+    bootstrap();
+  }, 200)
 })
 
 onBeforeUnmount(() => {
