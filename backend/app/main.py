@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -17,6 +18,9 @@ from app.api.users import router as users_router
 from app.database import init_db
 from app.notify import close_bot
 
+# Импортируем бота и диспетчер для запуска в фоне
+from app.bot.main import bot, dp
+
 # Built Vue bundle. In Docker it is /app/static; locally it is ../frontend/dist.
 STATIC_DIR = Path(
     os.getenv(
@@ -29,8 +33,17 @@ HAS_FRONTEND = (STATIC_DIR / "index.html").is_file()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # 1. Инициализация БД
     await init_db()
+    
+    # 2. ЗАПУСК БОТА В ФОНОВОМ РЕЖИМЕ
+    polling_task = asyncio.create_task(dp.start_polling(bot))
+    
     yield
+    
+    # 3. Остановка бота при выключении сервера
+    polling_task.cancel()
+    await bot.session.close()
     await close_bot()
 
 
