@@ -7,7 +7,22 @@ export function telegramUser() {
 }
 
 export function getInitData() {
-  return telegramWebApp()?.initData ?? ''
+  const app = telegramWebApp();
+  
+  // 1. Пробуем стандартный способ
+  if (app?.initData) {
+    return app.initData;
+  }
+
+  // 2. Костыль для NetGram (данные в URL)
+  const urlParams = new URLSearchParams(window.location.search);
+  const tgData = urlParams.get('tgWebAppData');
+  
+  if (tgData) {
+    return tgData;
+  }
+
+  return '';
 }
 
 export function devAuthHeaders() {
@@ -28,7 +43,7 @@ export function initTelegram() {
     app.expand()
     app.setHeaderColor?.('#0b0703')
     app.setBackgroundColor?.('#0b0703')
-  } catch {
+  } catch (e) {
     /* running outside Telegram */
   }
 }
