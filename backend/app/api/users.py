@@ -16,7 +16,7 @@ from app.database import get_session
 from app.dependencies import ensure_not_banned, get_current_user
 from app.models import Bet, User, Withdrawal
 from app.notify import notify_admins, send_stars_invoice
-from app.services import iso, user_payload, user_stats
+from app.services import iso, record_bet, user_payload, user_stats
 
 router = APIRouter(prefix="/api", tags=["player"])
 logger = logging.getLogger("jackpot.wallet")
@@ -82,6 +82,7 @@ async def create_deposit_invoice(
         )
 
     payload = f"deposit_{user.id}_{request.amount}_{uuid.uuid4().hex[:8]}"
+    
     try:
         await send_stars_invoice(user.id, request.amount, payload)
     except RuntimeError as error:

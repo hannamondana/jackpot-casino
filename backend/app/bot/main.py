@@ -1,4 +1,4 @@
-﻿"""aiogram 3 bot for JACKPOT CASINO (NetGram API)."""
+"""aiogram 3 bot for JACKPOT CASINO (NetGram API)."""
 
 from __future__ import annotations
 

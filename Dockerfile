@@ -1,6 +1,9 @@
 # Multi-stage image: build the Vue Mini App with Node, serve it with FastAPI.
 
 FROM node:20-alpine AS frontend-build
+# Устанавливаем кодировку для Node.js
+ENV LANG C.UTF-8
+ENV LC_ALL C.UTF-8
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -9,6 +12,9 @@ RUN npm run build
 
 
 FROM python:3.11-slim
+# Устанавливаем кодировку для Python (чтобы русский текст не ломался)
+ENV LANG C.UTF-8
+ENV LC_ALL C.UTF-8
 WORKDIR /app
 
 COPY backend/requirements.txt ./

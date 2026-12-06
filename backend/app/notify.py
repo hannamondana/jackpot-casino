@@ -64,21 +64,30 @@ async def send_message(
     return False
 
 
-async def create_stars_invoice(amount: int, payload: str) -> str:
-    """Create a Telegram Stars (XTR) invoice link through aiogram."""
+async def send_stars_invoice(chat_id: int, amount: int, payload: str) -> bool:
+    """Send a Telegram Stars (XTR) invoice directly to the user's chat."""
     bot = get_bot()
     if bot is None:
         raise RuntimeError("TELEGRAM_BOT_TOKEN не настроен")
-    return await asyncio.wait_for(
-        bot.create_invoice_link(
-            title="Пополнение JACKPOT CASINO",
-            description=f"{amount} Telegram Stars",
-            payload=payload,
-            currency="XTR",
-            prices=[LabeledPrice(label=f"{amount} ★", amount=amount)],
-        ),
-        timeout=5.0,
-    )
+    
+    try:
+        await asyncio.wait_for(
+            bot.send_invoice(
+                chat_id=chat_id,
+                title="Пополнение JACKPOT CASINO",
+                description=f"Пополнение баланса на {amount} звезд",
+                payload=payload,
+                provider_token="", # Для Stars пустая строка
+                currency="XTR",
+                prices=[LabeledPrice(label=f"{amount} ★", amount=amount)],
+                start_parameter="deposit"
+            ),
+            timeout=5.0,
+        )
+        return True
+    except Exception as e:
+        logger.exception("Failed to send invoice to %s", chat_id)
+        raise
 
 
 async def notify_admins(text: str, reply_markup: InlineKeyboardMarkup | None = None) -> bool:
