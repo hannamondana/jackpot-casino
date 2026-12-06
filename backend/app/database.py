@@ -40,3 +40,8 @@ async def init_db() -> None:
                 await connection.execute(
                     text("ALTER TABLE users ADD COLUMN win_chance_mod FLOAT DEFAULT 1.5 NOT NULL")
                 )
+            for column in ("wager_required", "wager_current"):
+                if column not in columns:
+                    await connection.execute(
+                        text(f"ALTER TABLE users ADD COLUMN {column} INTEGER DEFAULT 0 NOT NULL")
+                    )

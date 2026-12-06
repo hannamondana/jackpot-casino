@@ -1,4 +1,4 @@
-"""Player profile, history and dev-only deposit stub."""
+"""Player profile, history and deposit logic."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from app.config import MAX_DEPOSIT, MIN_DEPOSIT, PRODUCTION
 from app.database import get_session
 from app.dependencies import ensure_not_banned, get_current_user
 from app.models import Bet, User, Withdrawal
-from app.notify import create_stars_invoice, notify_admins
+from app.notify import notify_admins, send_stars_invoice
 from app.services import iso, user_payload, user_stats
 
 router = APIRouter(prefix="/api", tags=["player"])
@@ -73,11 +73,7 @@ async def create_deposit_invoice(
     request: DepositRequest,
     user: User = Depends(get_current_user),
 ) -> dict:
-    """Create a real Telegram Stars (XTR) invoice link.
-
-    Nothing is credited here. `successful_payment` in the bot adds stars to the
-    balance after Telegram confirms the payment.
-    """
+    """Send a real Telegram Stars (XTR) invoice directly to the user's chat."""
     ensure_not_banned(user)
     if request.amount < MIN_DEPOSIT:
         raise HTTPException(
@@ -87,19 +83,19 @@ async def create_deposit_invoice(
 
     payload = f"deposit_{user.id}_{request.amount}_{uuid.uuid4().hex[:8]}"
     try:
-        invoice_link = await create_stars_invoice(request.amount, payload)
+        await send_stars_invoice(user.id, request.amount, payload)
     except RuntimeError as error:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from error
     except Exception as error:
-        logger.exception("failed to create XTR invoice for user=%s", user.id)
+        logger.exception("failed to send XTR invoice for user=%s", user.id)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Не удалось создать счёт Telegram Stars",
+            detail="Не удалось отправить счёт Telegram Stars",
         ) from error
 
-    logger.info("invoice created user=%s amount=%s payload=%s", user.id, request.amount, payload)
+    logger.info("invoice sent user=%s amount=%s payload=%s", user.id, request.amount, payload)
     return {
-        "invoice_link": invoice_link,
+        "status": "invoice_sent",
         "amount": request.amount,
         "currency": "XTR",
         "payload": payload,
@@ -114,6 +110,13 @@ async def request_withdrawal(
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     ensure_not_banned(user)
+    
+    if user.wager_current < user.wager_required:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Для вывода необходимо отыграть сумму. Вы отыграли {user.wager_current} из {user.wager_required}"
+        )
+    
     if int(user.balance) < request.amount:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Недостаточно звёзд для вывода")
 

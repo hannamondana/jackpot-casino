@@ -24,12 +24,19 @@ def credit(user: User, amount: int) -> None:
 
 
 def credit_winnings(user: User, amount: int) -> None:
-    """Credit a game payout and track the personal max win."""
+    """Credit a game payout, track the max win and raise the wagering target."""
     if amount <= 0:
         return
     credit(user, amount)
     if int(amount) > int(user.max_win):
         user.max_win = int(amount)
+    user.wager_required = int(user.wager_required or 0) + int(amount) * 10
+
+
+def add_wager(user: User, amount: int) -> None:
+    """A bet always counts toward wagering, win or lose."""
+    if amount > 0:
+        user.wager_current = int(user.wager_current or 0) + int(amount)
 
 
 def debit(user: User, amount: int) -> None:
@@ -89,6 +96,8 @@ def user_payload(user: User, *, dev_mode: bool) -> dict[str, Any]:
         "balance": int(user.balance),
         "max_win": int(user.max_win),
         "win_chance_mod": round(float(getattr(user, "win_chance_mod", 1.5) or 1.5), 1),
+        "wager_required": int(user.wager_required or 0),
+        "wager_current": int(user.wager_current or 0),
         "is_banned": bool(user.is_banned),
         "referred_by": user.referred_by,
         "cooldown_until": iso(user.case_cooldown_until),

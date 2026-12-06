@@ -7,7 +7,7 @@ import { formatStars } from '@/lib/format'
 import { useSound } from '@/lib/sound'
 
 const GROWTH = 0.16
-const MAX_MULTIPLIER = 1000
+const MAX_MULTIPLIER = 250
 
 const { playWin } = useSound()
 const user = useUserStore()
@@ -32,6 +32,8 @@ const RIDER_ART = 'bunny-anim-d6GrZl2p'
 let raf = null
 let startTs = 0
 let crashTimer = null
+let pollTimer = null
+let pollBusy = false
 let resizeObserver = null
 let points = []
 
@@ -243,12 +245,8 @@ function stopLoop() {
 function tick() {
   if (phase.value !== 'running') return
   const t = (performance.now() - startTs) / 1000
-  const m = Math.exp(GROWTH * t)
-  if (m >= crashPoint.value || m >= MAX_MULTIPLIER) {
-    multiplier.value = Math.min(m, crashPoint.value)
-    finishCrash()
-    return
-  }
+  // The crash point is unknown to the client: the loop only animates, the server decides via polling.
+  const m = Math.min(Math.exp(GROWTH * t), MAX_MULTIPLIER)
   elapsed.value = t
   multiplier.value = m
   points.push({ t, m })
@@ -257,8 +255,52 @@ function tick() {
   raf = requestAnimationFrame(tick)
 }
 
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = null
+  pollBusy = false
+}
+
+function startPolling() {
+  stopPolling()
+  const id = roundId.value
+  pollTimer = setInterval(async () => {
+    if (pollBusy || phase.value !== 'running' || roundId.value !== id) return
+    pollBusy = true
+    try {
+      const state = await gamesApi.crashState(id)
+      if (phase.value !== 'running' || roundId.value !== id) return
+      if (state.status === 'crashed') {
+        crashPoint.value = Math.max(1, Number(state.crash_point) || 1)
+        finishCrash()
+      } else if (state.status === 'cashed') {
+        stopLoop()
+        stopPolling()
+        phase.value = 'cashed'
+      } else if (state.status === 'running') {
+        const serverMultiplier = Number(state.multiplier)
+        if (serverMultiplier >= 1) startTs = performance.now() - (Math.log(serverMultiplier) / GROWTH) * 1000
+      }
+    } catch (requestError) {
+      if (requestError?.status === 404) {
+        stopLoop()
+        stopPolling()
+        phase.value = 'idle'
+        error.value = requestError.message
+      } else if (requestError?.status === 429) {
+        error.value = requestError.message
+      }
+    } finally {
+      pollBusy = false
+    }
+  }, 500)
+}
+
 function finishCrash() {
   stopLoop()
+  stopPolling()
+  points = points.filter((point) => point.m <= crashPoint.value)
+  multiplier.value = crashPoint.value
   phase.value = 'crashed'
   showCrash.value = true
   history.value = [crashPoint.value, ...history.value].slice(0, 8)
@@ -287,10 +329,10 @@ async function startRound() {
   paint()
 
   try {
-    const response = await gamesApi.crash({ bet: stake.value })
+    const response = await gamesApi.crash({ bet: stake.value, client_seed: crypto.randomUUID() })
     user.applyWallet(response)
     roundId.value = response.round_id || ''
-    crashPoint.value = Math.max(1, Number(response.crash_point) || 1)
+    crashPoint.value = 0 // revealed only by /crash/state after the round ends
     points = [{ t: 0, m: 1 }]
     startTs = performance.now()
     phase.value = 'running'
@@ -298,6 +340,7 @@ async function startRound() {
     await nextTick()
     paint()
     raf = requestAnimationFrame(tick)
+    startPolling()
   } catch (requestError) {
     phase.value = 'idle'
     busy.value = false
@@ -305,22 +348,53 @@ async function startRound() {
   }
 }
 
+async function settleAfterConflict(serverMessage) {
+  if (phase.value !== 'running') {
+    error.value = phase.value === 'cashed' ? 'Ставка уже забрана' : 'КРАШ! Вы не успели'
+    return
+  }
+  try {
+    const state = await gamesApi.crashState(roundId.value)
+    if (state.status === 'crashed') {
+      crashPoint.value = Math.max(1, Number(state.crash_point) || 1)
+      error.value = 'КРАШ! Вы не успели'
+      finishCrash()
+    } else if (state.status === 'cashed') {
+      stopLoop()
+      stopPolling()
+      phase.value = 'cashed'
+      error.value = 'Ставка уже забрана'
+      await user.fetchMe().catch(() => {})
+    } else {
+      error.value = serverMessage || 'Не удалось забрать ставку, попробуйте ещё раз'
+    }
+  } catch {
+    // Could not read the round state; a 409 on cashout means the round is closed.
+    crashPoint.value = Math.max(1, multiplier.value)
+    error.value = 'КРАШ! Вы не успели'
+    finishCrash()
+  }
+}
+
 async function cashOut() {
   if (!running.value || busy.value) return
   busy.value = true
-  const at = multiplier.value
-  const claimed = Math.round(at * 100) / 100
+  const claimed = Math.max(1, Math.floor(multiplier.value * 100) / 100)
   try {
     const response = await gamesApi.crashCashout({ round_id: roundId.value, multiplier: claimed })
     stopLoop()
+    stopPolling()
     phase.value = 'cashed'
-    multiplier.value = claimed
+    multiplier.value = Number(response.multiplier) || claimed
     user.applyWallet(response)
     playWin()
     paint()
   } catch (requestError) {
-    error.value = requestError?.message || 'Не удалось забрать ставку'
-    if (multiplier.value >= crashPoint.value) finishCrash()
+    if (requestError?.status === 409) {
+      await settleAfterConflict(requestError.message)
+    } else {
+      error.value = requestError?.message || 'Не удалось забрать ставку'
+    }
   } finally {
     busy.value = false
   }
@@ -346,6 +420,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopLoop()
+  stopPolling()
   if (crashTimer) clearTimeout(crashTimer)
   resizeObserver?.disconnect()
   window.removeEventListener('resize', onResize)

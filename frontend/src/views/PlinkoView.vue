@@ -12,7 +12,7 @@ const ROW_GAP = 5.15
 const SLOT_Y = 81.5
 const DROP_MS = 2700
 
-const MULTIPLIERS = [10, 3, 1.6, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 1.6, 3, 10]
+const MULTIPLIERS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50]
 
 const { playWin } = useSound()
 const user = useUserStore()

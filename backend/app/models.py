@@ -27,6 +27,8 @@ class User(Base):
 
     balance: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     max_win: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    wager_required: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    wager_current: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     win_chance_mod: Mapped[float] = mapped_column(Float, nullable=False, default=1.5, server_default="1.5")
     is_banned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     referred_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

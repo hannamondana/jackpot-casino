@@ -14,6 +14,10 @@ const username = computed(() => tgUser.value?.username || user.username || '')
 const userId = computed(() => tgUser.value?.id ?? user.id ?? '—')
 const avatar = computed(() => tgUser.value?.photo_url || user.avatarUrl || '')
 const initial = computed(() => (displayName.value || 'J').slice(0, 1).toUpperCase())
+const wagerPercent = computed(() => {
+  if (!user.wagerRequired) return 100
+  return Math.min(100, Math.round((user.wagerCurrent / user.wagerRequired) * 100))
+})
 
 watch(avatar, () => {
   avatarFailed.value = false
@@ -113,6 +117,15 @@ onMounted(() => {
         <span>Максимальный выигрыш</span>
         <b>{{ formatStars(user.maxWin) }} ★</b>
       </div>
+    </section>
+
+    <section class="wager-card panel">
+      <div class="wager-head">
+        <span>Отыграно</span>
+        <b>{{ formatStars(user.wagerCurrent) }} / {{ formatStars(user.wagerRequired) }}</b>
+      </div>
+      <div class="wager-track"><i :style="{ width: `${wagerPercent}%` }"></i></div>
+      <small>Ставки в любых играх засчитываются в отыгрыш, даже при проигрыше.</small>
     </section>
 
     <div class="profile-stats">
@@ -403,6 +416,52 @@ onMounted(() => {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--gold-200);
+}
+
+.wager-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 11px 12px;
+  border-radius: 16px;
+}
+.wager-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wager-head span {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+.wager-head b {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-200);
+}
+.wager-track {
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.wager-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f4a10d, #ffcf5a);
+  box-shadow: 0 0 12px rgba(255, 190, 40, 0.45);
+  transition: width 0.3s ease;
+}
+.wager-card small {
+  font-size: 8px;
+  line-height: 1.4;
+  color: var(--ink-500);
 }
 
 .profile-stats {

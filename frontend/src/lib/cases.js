@@ -1,5 +1,6 @@
 // Case tables mirror app/api/games.py. Backend is authoritative for outcomes.
-// Every prize `name` is a Lottie file name from public/assets/animations.
+// Prize `name` is a Lottie file name from public/assets/animations.
+// Chances: the expensive prize is 0.5%, the rest split 99.5%.
 
 export const CASES = [
   {
@@ -10,8 +11,8 @@ export const CASES = [
     cover: 'bunny-anim-d6GrZl2p',
     accent: '#ffcf5a',
     prizes: [
-      { name: 'bunny-anim-d6GrZl2p', chance: 70 },
-      { name: 'diamonds-animation-H5_uiRtF', chance: 30 },
+      { name: 'bunny-anim-d6GrZl2p', chance: 99.5 },
+      { name: 'diamonds-animation-H5_uiRtF', chance: 0.5 },
     ],
   },
   {
@@ -22,8 +23,8 @@ export const CASES = [
     cover: 'telegram-gift-sticker-5-BAGAiB2D',
     accent: '#ff6f91',
     prizes: [
-      { name: 'telegram-gift-sticker-5-BAGAiB2D', chance: 75 },
-      { name: 'diamonds-animation-H5_uiRtF', chance: 25 },
+      { name: 'telegram-gift-sticker-5-BAGAiB2D', chance: 99.5 },
+      { name: 'diamonds-animation-H5_uiRtF', chance: 0.5 },
     ],
   },
   {
@@ -34,8 +35,8 @@ export const CASES = [
     cover: 'bunny-anim-d6GrZl2p',
     accent: '#9dff6a',
     prizes: [
-      { name: 'bunny-anim-d6GrZl2p', chance: 75 },
-      { name: 'arena-gift-COM6Xf24', chance: 25 },
+      { name: 'bunny-anim-d6GrZl2p', chance: 99.5 },
+      { name: 'arena-gift-COM6Xf24', chance: 0.5 },
     ],
   },
   {
@@ -46,14 +47,14 @@ export const CASES = [
     cover: 'virus-box-DcR_E7bm',
     accent: '#9dff6a',
     prizes: [
-      { name: 'virus-good-K0khb3sp', chance: 30 },
-      { name: 'minecraft-block-CiRkSOs6', chance: 22 },
-      { name: 'snake-box', chance: 18 },
-      { name: 'telegram-gift-sticker-1-B0bPyv5m', chance: 12 },
-      { name: 'pepe-karate-CBS7k17P', chance: 9 },
-      { name: 'virus-box-DcR_E7bm', chance: 5 },
-      { name: 'virus-spin-DX6nhKtj', chance: 3 },
-      { name: 'arena-gift-COM6Xf24', chance: 1 },
+      { name: 'virus-good-K0khb3sp', chance: 14.21 },
+      { name: 'minecraft-block-CiRkSOs6', chance: 14.21 },
+      { name: 'snake-box', chance: 14.21 },
+      { name: 'telegram-gift-sticker-1-B0bPyv5m', chance: 14.21 },
+      { name: 'pepe-karate-CBS7k17P', chance: 14.21 },
+      { name: 'virus-box-DcR_E7bm', chance: 14.21 },
+      { name: 'virus-spin-DX6nhKtj', chance: 14.21 },
+      { name: 'arena-gift-COM6Xf24', chance: 0.5 },
     ],
   },
   {
@@ -64,14 +65,14 @@ export const CASES = [
     cover: 'minecraft-block-CiRkSOs6',
     accent: '#b08a5a',
     prizes: [
-      { name: 'minecraft-block-CiRkSOs6', chance: 35 },
-      { name: 'InstantRamen', chance: 25 },
-      { name: 'snake-box', chance: 15 },
-      { name: 'virus-box-DcR_E7bm', chance: 10 },
-      { name: 'pepe-karate-CBS7k17P', chance: 8 },
-      { name: 'slot-machine-sticker-h-Hzp_eD', chance: 4 },
-      { name: 'diamonds-animation-H5_uiRtF', chance: 2 },
-      { name: 'arena-gift-COM6Xf24', chance: 1 },
+      { name: 'minecraft-block-CiRkSOs6', chance: 14.21 },
+      { name: 'InstantRamen', chance: 14.21 },
+      { name: 'snake-box', chance: 14.21 },
+      { name: 'virus-box-DcR_E7bm', chance: 14.21 },
+      { name: 'pepe-karate-CBS7k17P', chance: 14.21 },
+      { name: 'slot-machine-sticker-h-Hzp_eD', chance: 14.21 },
+      { name: 'diamonds-animation-H5_uiRtF', chance: 14.21 },
+      { name: 'arena-gift-COM6Xf24', chance: 0.5 },
     ],
   },
   {
@@ -82,14 +83,14 @@ export const CASES = [
     cover: 'telegram-gift-sticker-14-DkPuZ38B',
     accent: '#8fc6ff',
     prizes: [
-      { name: 'telegram-gift-sticker-1-B0bPyv5m', chance: 30 },
-      { name: 'telegram-gift-sticker-5-BAGAiB2D', chance: 22 },
-      { name: 'telegram-gift-sticker-14-DkPuZ38B', chance: 18 },
-      { name: 'InstantRamen', chance: 12 },
-      { name: 'peach-animation-DiUY_FhD', chance: 8 },
-      { name: 'gold-frog-animation-DXkno6KH', chance: 5 },
-      { name: 'pepe-gift-BWF9pZUK', chance: 3 },
-      { name: 'slot-machine-sticker-h-Hzp_eD', chance: 1.5 },
+      { name: 'telegram-gift-sticker-1-B0bPyv5m', chance: 12.44 },
+      { name: 'telegram-gift-sticker-5-BAGAiB2D', chance: 12.44 },
+      { name: 'telegram-gift-sticker-14-DkPuZ38B', chance: 12.44 },
+      { name: 'InstantRamen', chance: 12.44 },
+      { name: 'peach-animation-DiUY_FhD', chance: 12.44 },
+      { name: 'gold-frog-animation-DXkno6KH', chance: 12.44 },
+      { name: 'pepe-gift-BWF9pZUK', chance: 12.44 },
+      { name: 'slot-machine-sticker-h-Hzp_eD', chance: 12.44 },
       { name: 'diamonds-animation-H5_uiRtF', chance: 0.5 },
     ],
   },
@@ -101,15 +102,15 @@ export const CASES = [
     cover: 'diamonds-animation-H5_uiRtF',
     accent: '#8fe6ff',
     prizes: [
-      { name: 'star-CoPB0XrJ', chance: 28 },
-      { name: 'peach-animation-DiUY_FhD', chance: 22 },
-      { name: 'bunny-anim-d6GrZl2p', chance: 16 },
-      { name: 'telegram-gift-sticker-14-DkPuZ38B', chance: 12 },
-      { name: 'gold-frog-animation-DXkno6KH', chance: 9 },
-      { name: 'arena-gift-COM6Xf24', chance: 6 },
-      { name: 'pepe-gift-BWF9pZUK', chance: 4 },
-      { name: 'slot-machine-sticker-h-Hzp_eD', chance: 2 },
-      { name: 'diamonds-animation-H5_uiRtF', chance: 0.8 },
+      { name: 'star-CoPB0XrJ', chance: 12.44 },
+      { name: 'peach-animation-DiUY_FhD', chance: 12.44 },
+      { name: 'bunny-anim-d6GrZl2p', chance: 12.44 },
+      { name: 'telegram-gift-sticker-14-DkPuZ38B', chance: 12.44 },
+      { name: 'gold-frog-animation-DXkno6KH', chance: 12.44 },
+      { name: 'arena-gift-COM6Xf24', chance: 12.44 },
+      { name: 'pepe-gift-BWF9pZUK', chance: 12.44 },
+      { name: 'slot-machine-sticker-h-Hzp_eD', chance: 12.44 },
+      { name: 'diamonds-animation-H5_uiRtF', chance: 0.5 },
     ],
   },
 ]

@@ -6,6 +6,7 @@ mines layout, crash point, plinko path, slot reels) are generated here only.
 
 from __future__ import annotations
 
+import logging
 import math
 import secrets
 import threading
@@ -33,9 +34,15 @@ from app.config import (
 from app.database import get_session
 from app.dependencies import ensure_not_banned, get_current_user
 from app.models import Bet, User, utcnow
-from app.services import cooldown_seconds, credit_winnings, debit, lock_user, record_bet
+from app.services import add_wager, cooldown_seconds, credit_winnings, debit, lock_user, record_bet
 
 router = APIRouter(prefix="/api/games", tags=["games"])
+logger = logging.getLogger("jackpot.games")
+
+WIN_CHANCE = 0.005
+RESTRICTED_IDS = {1, 2, 3}
+MINES_SAFE_CHANCE = 0.2
+MINES_SAFE_CHANCE_RESTRICTED = 0.01
 
 _lock = threading.Lock()
 _crash_rounds: dict[str, dict[str, Any]] = {}
@@ -136,7 +143,7 @@ CASES: dict[str, dict[str, Any]] = {
         ],
     },
 }
-PLINKO_MULTIPLIERS = [10.0, 3.0, 1.6, 1.4, 1.1, 1.0, 0.5, 1.0, 1.1, 1.4, 1.6, 3.0, 10.0]
+PLINKO_MULTIPLIERS = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 50.0]
 PLINKO_ROWS = 12
 
 SLOT_SYMBOLS = [
@@ -241,6 +248,29 @@ def _weighted_pick(entries: list[dict[str, Any]]) -> dict[str, Any]:
     return entries[-1]
 
 
+def _roll_win(user_id: int, chance: float | None = None) -> bool:
+    """Fixed server-side chance. Never reads winChanceMod."""
+    rate = WIN_CHANCE if chance is None else chance
+    return secrets.randbelow(100_000) < int(round(rate * 100_000))
+
+
+def _pick_case_prize(prizes: list[dict[str, Any]], user_id: int) -> dict[str, Any]:
+    ranked = sorted(prizes, key=lambda item: int(item["value"]), reverse=True)
+    if _roll_win(user_id):
+        return ranked[0]
+    return secrets.choice(ranked[1:]) if len(ranked) > 1 else ranked[0]
+
+
+def _path_for_slot(slot_index: int, rows: int) -> list[int]:
+    bits = [1] * slot_index + [0] * (rows - slot_index)
+    secrets.SystemRandom().shuffle(bits)
+    return bits
+
+
+def _log_result(user_id: int, win: bool) -> None:
+    logger.info("Game result: user_id=%s, win=%s", user_id, str(bool(win)).lower())
+
+
 def _mines_multiplier(mines: int, revealed: int) -> float:
     if revealed <= 0:
         return 1.0
@@ -297,7 +327,7 @@ def health() -> dict[str, Any]:
 def catalog() -> dict[str, Any]:
     return {
         "cases": [
-            {
+            (lambda ranked: {
                 "id": case_id,
                 "name": case["name"],
                 "price": case["price"],
@@ -309,11 +339,12 @@ def catalog() -> dict[str, Any]:
                         "art": prize["art"],
                         "tier": prize["tier"],
                         "value": prize["value"],
-                        "chance": round(prize["weight"] / 100, 4),
+                        "chance": round(WIN_CHANCE, 4) if index == 0
+                        else round((1 - WIN_CHANCE) / max(1, len(ranked) - 1), 4),
                     }
-                    for prize in case["prizes"]
+                    for index, prize in enumerate(ranked)
                 ],
-            }
+            })(sorted(case["prizes"], key=lambda item: int(item["value"]), reverse=True))
             for case_id, case in CASES.items()
         ],
         "limits": {
@@ -359,9 +390,11 @@ async def play_case(
         )
 
     _ensure_balance(user, request.bet)
-    prize = _weighted_pick(case["prizes"])
+    add_wager(user, request.bet)
+    prize = _pick_case_prize(case["prizes"], user.id)
     value = int(prize["value"])
     multiplier = round(value / int(case["price"]), 4)
+    _log_result(user.id, multiplier > 1)
 
     debit(user, request.bet)
     credit_winnings(user, value)
@@ -413,6 +446,7 @@ async def mines_start(
 ) -> dict[str, Any]:
     ensure_not_banned(user)
     _ensure_balance(user, request.bet)
+    add_wager(user, request.bet)
 
     mines = secrets.SystemRandom().sample(range(25), request.mines)
     debit(user, request.bet)
@@ -477,22 +511,24 @@ async def mines_reveal(
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="РљР»РµС‚РєР° СѓР¶Рµ РѕС‚РєСЂС‹С‚Р°")
 
         mine_set: set[int] = round_state["mines"]
-        if request.index in mine_set:
+        mines_count = int(round_state["mines_count"])
+        bet_id = int(round_state["bet_id"])
+        safe_chance = MINES_SAFE_CHANCE_RESTRICTED if user.id in RESTRICTED_IDS else MINES_SAFE_CHANCE
+        safe = secrets.randbelow(100_000) < int(round(safe_chance * 100_000))
+        _log_result(user.id, safe)
+
+        if not safe:
             round_state["active"] = False
             hit = True
-            mines_count = int(round_state["mines_count"])
             revealed_count = len(revealed)
-            bet_id = int(round_state["bet_id"])
-            mines_list = sorted(mine_set)
+            mines_list = sorted(mine_set | {request.index})
         else:
             revealed.add(request.index)
             hit = False
             revealed_count = len(revealed)
-            mines_count = int(round_state["mines_count"])
             multiplier = _mines_multiplier(mines_count, revealed_count)
             safe_left = 25 - mines_count - revealed_count
             next_multiplier = _mines_multiplier(mines_count, revealed_count + 1) if safe_left > 0 else 0.0
-            bet_id = int(round_state["bet_id"])
 
     if hit:
         bet_row = await session.get(Bet, bet_id)
@@ -590,10 +626,15 @@ async def crash_start(
 ) -> dict[str, Any]:
     ensure_not_banned(user)
     _ensure_balance(user, request.bet)
+    add_wager(user, request.bet)
 
-    roll = max(1e-6, secrets.randbelow(1_000_000) / 1_000_000)
-    crash_point = min(CRASH_MAX, max(1.0, (1.0 - CRASH_EDGE) / roll))
-    crash_point = round(crash_point, 2)
+    won = _roll_win(user.id)
+    if won:
+        crash_point = round(50.0 + secrets.randbelow(int(CRASH_MAX - 50) + 1), 2)
+    else:
+        crash_point = 1.0
+    crash_point = min(CRASH_MAX, max(1.0, crash_point))
+    _log_result(user.id, won)
 
     debit(user, request.bet)
     bet = record_bet(
@@ -707,11 +748,19 @@ async def plinko_drop(
     if request.rows != PLINKO_ROWS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"РџРѕРґРґРµСЂР¶РёРІР°РµС‚СЃСЏ {PLINKO_ROWS} СЂСЏРґРѕРІ")
     _ensure_balance(user, request.bet)
+    add_wager(user, request.bet)
 
-    path = [1 if secrets.randbelow(2) else 0 for _ in range(request.rows)]
-    slot_index = sum(path)
+    winning_slot = PLINKO_MULTIPLIERS.index(max(PLINKO_MULTIPLIERS))
+    if _roll_win(user.id):
+        slot_index = winning_slot
+    else:
+        slot_index = next(
+            index for index, value in enumerate(PLINKO_MULTIPLIERS) if value <= 1 and index != winning_slot
+        )
+    path = _path_for_slot(slot_index, request.rows)
     multiplier = PLINKO_MULTIPLIERS[slot_index]
     payout = int(round(request.bet * multiplier))
+    _log_result(user.id, multiplier > 1)
 
     debit(user, request.bet)
     credit_winnings(user, payout)
@@ -766,6 +815,7 @@ async def upgrade_spin(
     if target_value <= source_value:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Цель должна быть дороже")
     _ensure_balance(user, source_value)
+    add_wager(user, source_value)
 
     # 95% of the fair ratio bet/target, expressed in basis points.
     chance_bp = int(round(source_value / target_value * 9500))
@@ -822,18 +872,18 @@ async def slots_spin(
 ) -> dict[str, Any]:
     ensure_not_banned(user)
     _ensure_balance(user, request.bet)
+    add_wager(user, request.bet)
 
-    reels: list[str] = [_weighted_pick(SLOT_SYMBOLS)["name"] for _ in range(3)]
-    if reels[0] == reels[1] == reels[2]:
-        entry = next(item for item in SLOT_SYMBOLS if item["name"] == reels[0])
+    if _roll_win(user.id):
+        entry = secrets.choice(SLOT_SYMBOLS)
+        reels = [entry["name"]] * 3
         multiplier = float(entry["multiplier"])
-        line = f"РўСЂРё {LABELS.get(reels[0], 'СЃРёРјРІРѕР»Р°')}"
-    elif reels[0] == reels[1] or reels[1] == reels[2] or reels[0] == reels[2]:
-        multiplier = 1.5
-        line = "РџР°СЂР° СЃРёРјРІРѕР»РѕРІ"
+        line = "Три " + LABELS.get(entry["name"], "символа")
     else:
+        reels = [entry["name"] for entry in secrets.SystemRandom().sample(SLOT_SYMBOLS, 3)]
         multiplier = 0.0
-        line = "РџСѓСЃС‚Р°СЏ Р»РёРЅРёСЏ"
+        line = "Пустая линия"
+    _log_result(user.id, multiplier > 0)
 
     payout = int(round(request.bet * multiplier))
     debit(user, request.bet)

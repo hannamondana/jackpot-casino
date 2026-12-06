@@ -99,7 +99,11 @@ async function startRound() {
   phase.value = 'starting'
 
   try {
-    const response = await gamesApi.mines({ bet: stake.value, mines: minesCount.value })
+    const response = await gamesApi.mines({
+      bet: stake.value,
+      mines: minesCount.value,
+      client_seed: crypto.randomUUID(),
+    })
     user.applyWallet(response)
     roundId.value = response.round_id || ''
     minesCount.value = Number(response.mines_count) || minesCount.value

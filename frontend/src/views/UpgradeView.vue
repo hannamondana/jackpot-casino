@@ -145,6 +145,7 @@ async function spinLegacy() {
     const response = await gamesApi.upgrade({
       source: source.value.art,
       target: target.value.art,
+      client_seed: crypto.randomUUID(),
     })
     user.applyWallet(response)
 

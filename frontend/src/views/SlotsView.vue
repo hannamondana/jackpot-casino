@@ -290,7 +290,7 @@ onBeforeUnmount(clearTimers)
 
     <div class="pair-note panel">
       <span>×1.50</span>
-      <p>Два одинаковых символа в линии возвращают полторы ставки. Пустая линия — ставка уходит в банк.</p>
+      <p>Три одинаковых символа в линии дают множитель символа. Пустая линия — ставка уходит в банк.</p>
     </div>
 
     <div v-if="history.length" class="section-head">

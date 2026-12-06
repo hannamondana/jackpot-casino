@@ -124,6 +124,7 @@ async function openCaseLegacy() {
     const response = await gamesApi.case({
       case_id: activeCase.value.id,
       bet: activeCase.value.price,
+      client_seed: crypto.randomUUID(),
     })
     user.applyWallet(response)
 
