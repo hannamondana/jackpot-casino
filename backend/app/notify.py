@@ -1,103 +1,138 @@
-"""Telegram notification bridge for the FastAPI process (aiogram + aiohttp)."""
+"""Player profile, history and deposit logic."""
 
 from __future__ import annotations
 
-import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+import uuid
 
-from aiogram import Bot
-from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.client.telegram import TelegramAPIServer
-from aiogram.exceptions import TelegramRetryAfter
-from aiogram.types import InlineKeyboardMarkup, LabeledPrice
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import ADMIN_IDS, BOT_API_BASE, BOT_TOKEN
+from app.config import MAX_DEPOSIT, MIN_DEPOSIT, PRODUCTION
+from app.database import get_session
+from app.dependencies import ensure_not_banned, get_current_user
+from app.models import Bet, User, Withdrawal
+from app.notify import notify_admins, send_stars_invoice
+from app.services import iso, record_bet, user_payload, user_stats
 
-logger = logging.getLogger("jackpot.notify")
-
-_bot: Bot | None = None
-
-
-def get_bot() -> Bot | None:
-    if not BOT_TOKEN:
-        return None
-    global _bot
-    if _bot is None:
-        session = AiohttpSession(api=TelegramAPIServer.from_base(BOT_API_BASE))
-        _bot = Bot(token=BOT_TOKEN, session=session)
-    return _bot
+router = APIRouter(prefix="/api", tags=["player"])
+logger = logging.getLogger("jackpot.wallet")
 
 
-async def send_message(
-    chat_id: int,
-    text: str,
-    reply_markup: InlineKeyboardMarkup | None = None,
-    parse_mode: str | None = None,
-) -> bool:
-    bot = get_bot()
-    if bot is None:
-        logger.warning("notification skipped: BOT_TOKEN is not configured")
-        return False
-    for attempt in range(4):
-        try:
-            await asyncio.wait_for(
-                bot.send_message(
-                    chat_id=chat_id,
-                    text=text,
-                    reply_markup=reply_markup,
-                    parse_mode=parse_mode,
-                ),
-                timeout=1.5,
-            )
-            return True
-        except TelegramRetryAfter as error:
-            wait = int(getattr(error, "retry_after", 1) or 1)
-            logger.warning("flood control to %s, retry in %ss", chat_id, wait)
-            await asyncio.sleep(wait + 0.2)
-        except asyncio.TimeoutError:
-            logger.warning("Telegram notification to %s timed out", chat_id)
-            return False
-        except Exception:
-            logger.exception("failed to send Telegram message to %s", chat_id)
-            return False
-    return False
+class DepositRequest(BaseModel):
+    amount: int = Field(ge=MIN_DEPOSIT, le=MAX_DEPOSIT)
 
 
-async def create_stars_invoice(amount: int, payload: str) -> str:
-    """Create a Telegram Stars (XTR) invoice link through aiogram."""
-    bot = get_bot()
-    if bot is None:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN не настроен")
-    return await asyncio.wait_for(
-        bot.create_invoice_link(
-            title="Пополнение JACKPOT CASINO",
-            description=f"{amount} Telegram Stars",
-            payload=payload,
-            currency="XTR",
-            prices=[LabeledPrice(label=f"{amount} ★", amount=amount)],
-        ),
-        timeout=5.0,
+class WithdrawRequest(BaseModel):
+    amount: int = Field(ge=2500, le=100_000)
+
+
+@router.get("/me")
+async def me(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    stats = await user_stats(session, user.id)
+    payload = user_payload(user, dev_mode=not PRODUCTION)
+    payload["stats"] = stats
+    return payload
+
+
+@router.get("/history")
+async def history(
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    result = await session.execute(
+        select(Bet).where(Bet.user_id == user.id).order_by(Bet.created_at.desc(), Bet.id.desc()).limit(limit)
     )
+    rows = result.scalars().all()
+    return {
+        "items": [
+            {
+                "id": bet.id,
+                "game": bet.game,
+                "wager": int(bet.wager),
+                "multiplier": float(bet.multiplier),
+                "payout": int(bet.payout),
+                "prize": bet.prize,
+                "created_at": iso(bet.created_at),
+            }
+            for bet in rows
+        ],
+        "count": len(rows),
+    }
 
 
-async def notify_admins(text: str, reply_markup: InlineKeyboardMarkup | None = None) -> bool:
-    results: list[Awaitable[bool]] = []
-    for admin_id in sorted(ADMIN_IDS):
-        results.append(send_message(admin_id, text, reply_markup))
-    if not results:
-        return False
-    import asyncio
+@router.post("/wallet/deposit")
+async def create_deposit_invoice(
+    request: DepositRequest,
+    user: User = Depends(get_current_user),
+) -> dict:
+    ensure_not_banned(user)
+    if request.amount < MIN_DEPOSIT:
+        raise HTTPException(400, f"Минимальное пополнение — {MIN_DEPOSIT} звёзд")
 
-    delivered = await asyncio.gather(*results)
-    return any(delivered)
+    payload = f"deposit_{user.id}_{request.amount}_{uuid.uuid4().hex[:8]}"
+    
+    try:
+        await send_stars_invoice(user.id, request.amount, payload)
+    except Exception as error:
+        raise HTTPException(502, "Не удалось создать счёт Telegram Stars") from error
+
+    return {
+        "status": "invoice_sent",
+        "amount": request.amount,
+        "currency": "XTR",
+    }
 
 
-async def close_bot() -> None:
-    global _bot
-    if _bot is not None:
-        try:
-            await _bot.session.close()
-        except Exception:
-            logger.exception("failed to close notification bot session")
-        _bot = None
+@router.post("/wallet/withdraw")
+async def request_withdrawal(
+    request: WithdrawRequest,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    ensure_not_banned(user)
+    if int(user.balance) < request.amount:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Недостаточно звёзд для вывода")
+
+    amount = int(request.amount)
+    user.balance = int(user.balance) - amount
+    withdrawal = Withdrawal(user_id=user.id, amount=amount, status="pending")
+    session.add(withdrawal)
+    await session.flush()
+    withdrawal_id = withdrawal.id
+    await session.commit()
+    await session.refresh(user)
+
+    username = user.username or ""
+    profile_url = f"https://t.me/{username}" if username else f"tg://user?id={user.id}"
+    display = username or f"id{user.id}"
+    text = (
+        f"ПОСТУПИЛ ЗАПРОС НА ВЫПЛАТУ ОТ @{display}\n"
+        f"СУММА: {amount / 1000:.1f}K звезд"
+    )
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="Написать в ЛС", url=profile_url),
+                InlineKeyboardButton(text="Выплачено", callback_data=f"wd_paid:{withdrawal_id}"),
+            ]
+        ]
+    )
+    notified = await notify_admins(text, keyboard)
+    logger.info("withdrawal #%s user=%s amount=%s notified=%s", withdrawal_id, user.id, amount, notified)
+
+    return {
+        "ok": True,
+        "withdrawal_id": withdrawal_id,
+        "amount": amount,
+        "status": "pending",
+        "balance": int(user.balance),
+        "notified": notified,
+    }
