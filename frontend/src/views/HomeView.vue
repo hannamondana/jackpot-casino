@@ -226,6 +226,16 @@ const totalRounds = computed(() => user.stats.rounds)
   font-weight: 700;
   line-height: 0.92;
   letter-spacing: -0.035em;
+  background-size: 220% 100%;
+  animation: hero-sheen 7s ease-in-out infinite alternate;
+}
+@keyframes hero-sheen {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
 }
 .hero-sub {
   max-width: 330px;
@@ -291,11 +301,17 @@ const totalRounds = computed(() => user.stats.rounds)
   background:
     radial-gradient(80% 90% at 12% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
     linear-gradient(180deg, rgba(34, 23, 10, 0.9), rgba(12, 8, 4, 0.95));
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  transition:
+    transform 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 .game-card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow:
+    0 14px 30px color-mix(in srgb, var(--accent) 14%, transparent),
+    0 0 22px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .game-card:first-child {
   grid-column: span 2;
@@ -350,6 +366,11 @@ const totalRounds = computed(() => user.stats.rounds)
   font-size: 15px;
   color: var(--accent);
   opacity: 0.75;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+.game-card:hover .game-arrow {
+  transform: translateX(3px);
+  opacity: 1;
 }
 
 .live-inline {

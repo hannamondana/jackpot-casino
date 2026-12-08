@@ -25,7 +25,6 @@ const picker = ref('')
 const phase = ref('idle') // idle | loading | spinning | done
 const result = ref(null)
 const error = ref('')
-const notice = ref(false)
 const viewport = ref(null)
 const strip = ref(null)
 
@@ -120,12 +119,6 @@ function targetTransform(index) {
 }
 
 async function spin() {
-  if (busy.value) return
-  // Upgrader is parked until the backend re-opens it (UPGRADE_ENABLED).
-  notice.value = true
-}
-
-async function spinLegacy() {
   if (busy.value) return
   if (target.value.value <= source.value.value) {
     error.value = 'Цель должна быть дороже выбранного предмета'
@@ -363,19 +356,6 @@ onBeforeUnmount(clearTimers)
       </transition>
     </Teleport>
 
-    <Teleport to="body">
-      <div v-if="notice" class="notice-overlay" @click.self="notice = false">
-          <div class="notice-card panel">
-            <span class="notice-mark" aria-hidden="true">!</span>
-            <b>ВРЕМЕННО НЕ РАБОТАЕТ</b>
-            <p>Апгрейд ушёл на доработку. Предметы и шансы уже видны — запуск включим после правок бэкенда.</p>
-            <div class="notice-actions">
-              <router-link to="/" class="btn btn-gold btn-sm" @click="notice = false">К столам</router-link>
-              <button class="btn btn-ghost btn-sm" type="button" @click="notice = false">Понятно</button>
-            </div>
-          </div>
-        </div>
-    </Teleport>
   </div>
 </template>
 
@@ -905,59 +885,4 @@ onBeforeUnmount(clearTimers)
   }
 }
 
-.notice-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 96;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(4, 3, 1, 0.78);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-}
-.notice-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  max-width: 330px;
-  padding: 22px 18px 18px;
-  border-radius: 22px;
-  text-align: center;
-}
-.notice-mark {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid rgba(87, 182, 255, 0.5);
-  background: rgba(87, 182, 255, 0.08);
-  font-size: 22px;
-  font-weight: 800;
-  color: #a9d2ff;
-}
-.notice-card b {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  color: var(--gold-100);
-}
-.notice-card p {
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--ink-400);
-}
-.notice-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  width: 100%;
-  margin-top: 6px;
-}
-.notice-actions .btn {
-  height: 40px;
-}
 </style>

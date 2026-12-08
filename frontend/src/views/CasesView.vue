@@ -31,7 +31,6 @@ const loading = ref(false)
 const spinning = ref(false)
 const result = ref(null)
 const error = ref('')
-const notice = ref(false)
 const now = ref(Date.now())
 
 let settleTimer = null
@@ -95,12 +94,6 @@ function targetTransform(index) {
 }
 
 async function openCase() {
-  if (busy.value) return
-  // Cases are parked until the backend finishes the new catalogue.
-  notice.value = true
-}
-
-async function openCaseLegacy() {
   if (busy.value) return
   if (cooldownLeft.value > 0) {
     error.value = `Кейс будет доступен через ${cooldownLeft.value} с`
@@ -265,12 +258,17 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="reel-controls">
-        <div class="cooldown-line parked">
+        <div class="cooldown-line" :class="{ idle: cooldownLeft === 0 }">
           <span>Статус</span>
-          <b>ВРЕМЕННО НЕ РАБОТАЕТ</b>
+          <b>{{ cooldownLeft > 0 ? `Кулдаун ${cooldownLeft} с` : 'СТОЛ ЖИВОЙ' }}</b>
         </div>
 
-        <button class="btn btn-gold btn-block" type="button" :disabled="busy" @click="openCase">
+        <button
+          class="btn btn-gold btn-block"
+          type="button"
+          :disabled="busy || cooldownLeft > 0"
+          @click="openCase"
+        >
           <span>Открыть кейс</span>
           <span class="btn-price">{{ formatStars(activeCase.price) }} ★</span>
         </button>
@@ -307,23 +305,10 @@ onBeforeUnmount(() => {
       <div class="fair-badges">
         <span>RNG: secrets</span>
         <span>initData: HMAC</span>
-        <span>статус: пауза</span>
+        <span>статус: live</span>
       </div>
     </div>
 
-    <Teleport to="body">
-      <div v-if="notice" class="notice-overlay" @click.self="notice = false">
-          <div class="notice-card panel">
-            <span class="notice-mark" aria-hidden="true">!</span>
-            <b>ВРЕМЕННО НЕ РАБОТАЕТ</b>
-            <p>Кейсы ушли на доработку каталога. Пока пробуйте «Апгрейд» и остальные столы.</p>
-            <div class="notice-actions">
-              <router-link to="/" class="btn btn-gold btn-sm" @click="notice = false">В главное меню</router-link>
-              <button class="btn btn-ghost btn-sm" type="button" @click="notice = false">Понятно</button>
-            </div>
-          </div>
-        </div>
-    </Teleport>
   </div>
 </template>
 
@@ -393,11 +378,17 @@ onBeforeUnmount(() => {
     radial-gradient(90% 80% at 8% 0%, color-mix(in srgb, var(--case-accent) 10%, transparent), transparent 62%),
     linear-gradient(180deg, rgba(35, 24, 11, 0.9), rgba(12, 8, 4, 0.94));
   text-align: left;
-  transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+  transition:
+    transform 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
 }
 .case-card:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--case-accent) 40%, transparent);
+  border-color: color-mix(in srgb, var(--case-accent) 45%, transparent);
+  box-shadow:
+    0 10px 24px color-mix(in srgb, var(--case-accent) 12%, transparent),
+    inset 0 0 22px color-mix(in srgb, var(--case-accent) 6%, transparent);
 }
 .case-card.active {
   border-color: var(--case-accent);
@@ -824,65 +815,6 @@ onBeforeUnmount(() => {
   font-size: 8px;
   font-weight: 700;
   color: var(--gold-300);
-}
-
-.cooldown-line.parked b {
-  color: #ff9aa0;
-}
-.notice-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(4, 3, 1, 0.78);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-}
-.notice-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  max-width: 330px;
-  padding: 22px 18px 18px;
-  border-radius: 22px;
-  text-align: center;
-}
-.notice-mark {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 190, 40, 0.5);
-  background: rgba(255, 170, 30, 0.08);
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--gold-300);
-}
-.notice-card b {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  color: var(--gold-100);
-}
-.notice-card p {
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--ink-400);
-}
-.notice-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  width: 100%;
-  margin-top: 6px;
-}
-.notice-actions .btn {
-  height: 40px;
 }
 
 @media (max-width: 380px) {

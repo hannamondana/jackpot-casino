@@ -219,16 +219,16 @@ def run(client: TestClient) -> None:
     finally:
         games_module.CASES_ENABLED = original_cases_flag
 
-    frozen_upgrade = client.post(
-        "/api/games/upgrade",
-        headers=DEV_HEADERS,
-        json={"source": "minecraft-block-CiRkSOs6", "target": "bunny-anim-d6GrZl2p"},
-    )
-    check(frozen_upgrade.status_code == 503, "upgrade freeze gate missing")
-
     original_upgrade_flag = games_module.UPGRADE_ENABLED
-    games_module.UPGRADE_ENABLED = True
+    games_module.UPGRADE_ENABLED = False
     try:
+        frozen_upgrade = client.post(
+            "/api/games/upgrade",
+            headers=DEV_HEADERS,
+            json={"source": "minecraft-block-CiRkSOs6", "target": "bunny-anim-d6GrZl2p"},
+        )
+        check(frozen_upgrade.status_code == 503, "upgrade freeze gate missing")
+        games_module.UPGRADE_ENABLED = True
         before_upgrade = client.get("/api/me", headers=DEV_HEADERS).json()["balance"]
         upgrade = client.post(
             "/api/games/upgrade",
