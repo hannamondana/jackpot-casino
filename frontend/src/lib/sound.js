@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 
-const STORAGE_MUTED = 'statscasino.muted'
+const STORAGE_MUTED = 'jackpotcasino.muted'
 
 const state = reactive({
   muted: (() => {

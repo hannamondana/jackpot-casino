@@ -257,7 +257,7 @@ async def admin_broadcast(
         {"sent": sent, "total": len(user_ids), "message": request.message, "by": identity.id},
     )
     await session.commit()
-    logging.getLogger("statscasino.admin").info("broadcast by %s sent=%s total=%s", identity.id, sent, len(user_ids))
+    logging.getLogger("jackpotcasino.admin").info("broadcast by %s sent=%s total=%s", identity.id, sent, len(user_ids))
     return {"sent": sent, "total": len(user_ids), "by": identity.id}
 
 

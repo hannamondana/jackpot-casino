@@ -1,1 +1,1 @@
-"""StatsCasino backend package."""
+"""Jackpot Casino backend package."""

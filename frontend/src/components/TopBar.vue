@@ -33,7 +33,7 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
 
 <template>
   <header class="topbar">
-    <router-link to="/" class="brand" aria-label="StatsCasino — на главную">
+    <router-link to="/" class="brand" aria-label="Jackpot Casino — на главную">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none">
           <path
@@ -50,7 +50,7 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
         </svg>
       </span>
       <span class="brand-word">
-        StatsCasino
+        Jackpot Casino
         <small>play the gold</small>
       </span>
     </router-link>

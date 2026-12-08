@@ -68,7 +68,7 @@ onMounted(() => {
   <div class="page profile-view">
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · аккаунт</p>
+        <p class="eyebrow">Jackpot Casino · аккаунт</p>
         <h1 class="page-title">Мой аккаунт</h1>
         <p class="page-sub">Профиль Telegram, баланс звёзд и личный максимум.</p>
       </div>

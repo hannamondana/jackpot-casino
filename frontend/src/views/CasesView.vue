@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
 
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · стол 01</p>
+        <p class="eyebrow">Jackpot Casino · стол 01</p>
         <h1 class="page-title">Кейсы</h1>
         <p class="page-sub">Семь кейсов, вертикальная лента карточек и честные шансы на сервере.</p>
       </div>

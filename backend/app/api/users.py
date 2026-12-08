@@ -19,7 +19,7 @@ from app.notify import notify_admins, send_stars_invoice
 from app.services import iso, try_debit, user_payload, user_stats
 
 router = APIRouter(prefix="/api", tags=["player"])
-logger = logging.getLogger("statscasino.wallet")
+logger = logging.getLogger("jackpotcasino.wallet")
 
 
 class DepositRequest(BaseModel):

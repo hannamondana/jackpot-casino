@@ -1,4 +1,4 @@
-"""Integration smoke test for StatsCasino (SQLAlchemy async + dev auth).
+"""Integration smoke test for Jackpot Casino (SQLAlchemy async + dev auth).
 
 Run from src/backend:
     .venv\\Scripts\\python.exe smoke_test.py

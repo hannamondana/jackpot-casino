@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# StatsCasino — Ubuntu 24.04 (ARM или AMD) one-shot setup.
-# Запускать от root после копирования кода в /opt/statscasino:
-#   sudo bash /opt/statscasino/deploy/setup.sh
+# Jackpot Casino — Ubuntu 24.04 (ARM или AMD) one-shot setup.
+# Запускать от root после копирования кода в /opt/jackpotcasino:
+#   sudo bash /opt/jackpotcasino/deploy/setup.sh
 set -euo pipefail
 
-APP_DIR=/opt/statscasino
-APP_USER=statscasino
+APP_DIR=/opt/jackpotcasino
+APP_USER=jackpotcasino
 DOMAIN="${DOMAIN:-REPLACE_WITH_IP.sslip.io}"
 
 export DEBIAN_FRONTEND=noninteractive
@@ -63,9 +63,9 @@ EOF
 fi
 
 # systemd unit
-cat > /etc/systemd/system/statscasino.service <<EOF
+cat > /etc/systemd/system/jackpotcasino.service <<EOF
 [Unit]
-Description=StatsCasino (FastAPI + bot)
+Description=Jackpot Casino (FastAPI + bot)
 After=network-online.target
 Wants=network-online.target
 
@@ -105,7 +105,7 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-systemctl enable --now statscasino caddy
+systemctl enable --now jackpotcasino caddy
 ufw allow 22/tcp
 ufw allow 80/tcp
 ufw allow 443/tcp
@@ -113,5 +113,5 @@ ufw --force enable || true
 
 echo "=== DONE ==="
 echo "1) Впиши TELEGRAM_BOT_TOKEN в $APP_DIR/backend/.env"
-echo "2) systemctl restart statscasino"
+echo "2) systemctl restart jackpotcasino"
 echo "3) Проверь: curl https://${DOMAIN}/health"

@@ -1,4 +1,4 @@
-"""aiogram 3 bot for StatsCasino (NetGram API)."""
+"""aiogram 3 bot for Jackpot Casino (NetGram API)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from app.models import AdminLog, Bet, User, Withdrawal
 from app.services import admin_log, utcnow
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("statscasino.bot")
+logger = logging.getLogger("jackpotcasino.bot")
 
 REFERRAL_RE = re.compile(r"roulette_inviteCode(\d+)_adSegmentCodefriends")
 REFERRAL_REWARD = 10
@@ -202,7 +202,7 @@ async def on_start(message: Message, command: CommandObject) -> None:
         logger.info("referral reward user=%s inviter=%s", user.id, inviter_rewarded)
 
     await safe_answer(message, 
-        "👋 ДОБРО ПОЖАЛОВАТЬ В <b>StatsCasino</b> 🎰",
+        "👋 ДОБРО ПОЖАЛОВАТЬ В <b>Jackpot Casino</b> 🎰",
         reply_markup=play_keyboard(),
         parse_mode="HTML",
     )
@@ -320,7 +320,7 @@ async def cmd_admin(message: Message, state: FSMContext) -> None:
         await safe_answer(message, "У вас нет прав")
         return
     await state.clear()
-    await safe_answer(message, "Админ-панель StatsCasino", reply_markup=admin_keyboard())
+    await safe_answer(message, "Админ-панель Jackpot Casino", reply_markup=admin_keyboard())
     logger.info("admin panel opened by %s", message.from_user.id)
 
 
@@ -550,7 +550,7 @@ async def main() -> None:
     if not BOT_TOKEN:
         raise RuntimeError("TELEGRAM_BOT_TOKEN не задан")
     await init_db()
-    logger.info("StatsCasino bot polling via %s", BOT_API_BASE)
+    logger.info("Jackpot Casino bot polling via %s", BOT_API_BASE)
     await dp.start_polling(bot)
 
 

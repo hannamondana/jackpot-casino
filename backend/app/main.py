@@ -1,4 +1,4 @@
-"""StatsCasino backend entrypoint."""
+"""Jackpot Casino backend entrypoint."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="StatsCasino API",
+    title="Jackpot Casino API",
     description="Кейсы, мины и остальные столы. Серверные исходы, Telegram initData, SQLAlchemy async.",
     version="2.0.0",
     lifespan=lifespan,
@@ -94,7 +94,7 @@ def root():
     if HAS_FRONTEND:
         return FileResponse(STATIC_DIR / "index.html")
     return {
-        "service": "StatsCasino API",
+        "service": "Jackpot Casino API",
         "version": "2.0.0",
         "docs": "/docs",
         "health": "/health",
@@ -103,12 +103,12 @@ def root():
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "StatsCasino API", "version": "2.0.0"}
+    return {"status": "ok", "service": "Jackpot Casino API", "version": "2.0.0"}
 
 
 @app.get("/api/health")
 def api_health() -> dict[str, str]:
-    return {"status": "ok", "service": "StatsCasino API", "version": "2.0.0"}
+    return {"status": "ok", "service": "Jackpot Casino API", "version": "2.0.0"}
 
 
 @app.get("/{full_path:path}", include_in_schema=False)

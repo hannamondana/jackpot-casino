@@ -1,4 +1,4 @@
-# StatsCasino — полный пакет
+# Jackpot Casino — полный пакет
 
 Готовый проект: Vue 3 Mini App + FastAPI/SQLAlchemy async + aiogram 3 (NetGram).
 Папка содержит **все файлы**, включая `node_modules`, `.venv`, собранный `dist`,
@@ -7,7 +7,7 @@
 ## Состав
 
 ```
-StatsCasino/
+Jackpot Casino/
   frontend/     Vue 3 + Pinia + Axios + Vite, Lottie-ассеты, собранный dist
   backend/      FastAPI, SQLAlchemy async, aiogram 3, SQLite/Postgres, smoke_test.py
 ```

@@ -1,4 +1,4 @@
-"""Server-authoritative game endpoints for StatsCasino.
+"""Server-authoritative game endpoints for Jackpot Casino.
 
 Wallet flow: debit on round start, credit on settlement. Outcomes (case prize,
 mines layout, crash point, plinko path, slot reels) are generated here only.
@@ -340,7 +340,7 @@ def _ensure_round_owner(round_state: dict[str, Any], user: User) -> None:
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
-        "game": "StatsCasino",
+        "game": "Jackpot Casino",
         "version": "2.0.0",
         "production": PRODUCTION,
         "crash_growth": CRASH_GROWTH,

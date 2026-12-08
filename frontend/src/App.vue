@@ -42,7 +42,7 @@ onBeforeUnmount(() => {
     <div class="gate-card">
       <span class="gate-mark" aria-hidden="true">TG</span>
       <h1>Только в Telegram</h1>
-      <p>StatsCasino открывается внутри Telegram Mini App. Запустите бота и нажмите «🎮 Открыть казино».</p>
+      <p>Jackpot Casino открывается внутри Telegram Mini App. Запустите бота и нажмите «🎮 Открыть казино».</p>
       <small>Прямой вход через браузер закрыт.</small>
     </div>
   </div>

@@ -356,7 +356,7 @@ onBeforeUnmount(() => {
   <div class="page crash-view">
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · стол 02</p>
+        <p class="eyebrow">Jackpot Casino · стол 02</p>
         <h1 class="page-title">Краш</h1>
         <p class="page-sub">Множитель растёт по экспоненте. Заберите, пока сервер не сжёг раунд.</p>
       </div>

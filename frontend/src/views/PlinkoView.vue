@@ -168,7 +168,7 @@ onBeforeUnmount(stopAnimation)
   <div class="page plinko-view">
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · стол 03</p>
+        <p class="eyebrow">Jackpot Casino · стол 03</p>
         <h1 class="page-title">Плинко</h1>
         <p class="page-sub">12 рядов колышков, 13 лунок. Путь задаёт сервер, шарик его отыгрывает.</p>
       </div>

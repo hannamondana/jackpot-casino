@@ -1,4 +1,4 @@
-"""Runtime configuration for StatsCasino."""
+"""Runtime configuration for Jackpot Casino."""
 
 from __future__ import annotations
 

@@ -1,1 +1,1 @@
-"""API routers for StatsCasino."""
+"""API routers for Jackpot Casino."""

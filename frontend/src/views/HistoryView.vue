@@ -54,7 +54,7 @@ onMounted(load)
     <header class="view-head">
       <div>
         <router-link to="/profile" class="back-link">← Аккаунт</router-link>
-        <p class="eyebrow">StatsCasino · журнал</p>
+        <p class="eyebrow">Jackpot Casino · журнал</p>
         <h1 class="page-title">История</h1>
         <p class="page-sub">Дата, игра, выпавший подарок и сумма.</p>
       </div>
