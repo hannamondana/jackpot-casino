@@ -21,7 +21,6 @@ from app.notify import close_bot
 
 # Импортируем бота и диспетчер для запуска в фоне
 from app.bot.main import bot, main as run_bot
-from app.userbot.main import run_forever as run_userbot, stop_userbot
 
 # Built Vue bundle. In Docker it is /app/static; locally it is ../frontend/dist.
 STATIC_DIR = Path(
@@ -40,15 +39,12 @@ async def lifespan(_: FastAPI):
     
     # 2. ЗАПУСК БОТА В ФОНОВОМ РЕЖИМЕ (только если задан TELEGRAM_BOT_TOKEN)
     polling_task = asyncio.create_task(run_bot()) if bot is not None else None
-    userbot_task = asyncio.create_task(run_userbot())
     
     yield
     
-    # 3. Остановка бота и юзербота при выключении сервера
+    # 3. Остановка бота при выключении сервера
     if polling_task is not None:
         polling_task.cancel()
-    userbot_task.cancel()
-    await stop_userbot()
     if bot is not None:
         await bot.session.close()
     await close_bot()

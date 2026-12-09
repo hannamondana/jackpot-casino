@@ -209,8 +209,43 @@ def _override_for(name: str) -> dict[str, Any] | None:
     return None
 
 
+_PRICE_INDEX = {name.lower(): name for name in BASE_PRICES}
+
+
+def normalize_gift_name(raw: str | None) -> str:
+    """Map a gift id/slug/emoji-ish string onto a catalogue name when possible."""
+    clean = (raw or "").strip()
+    if not clean:
+        return ""
+    variants = [
+        clean,
+        clean.replace("_", " ").replace("-", " "),
+        clean.replace("_", " ").replace("-", " ").title(),
+        clean.title(),
+    ]
+    for variant in variants:
+        canonical = _PRICE_INDEX.get(variant.strip().lower())
+        if canonical:
+            return canonical
+    pretty = clean.replace("_", " ").replace("-", " ").strip()
+    if re.search(r"[A-Za-zА-Яа-я]", pretty):
+        return " ".join(word if word.isupper() else word.capitalize() for word in pretty.split())
+    return clean
+
+
+def attributes_from_unique_gift(gift: Any) -> list[dict[str, Any]]:
+    """Convert a NetGram ``UniqueGift`` model/symbol/backdrop into price modifiers."""
+    attributes: list[dict[str, Any]] = []
+    for kind in ("model", "symbol", "backdrop"):
+        part = getattr(gift, kind, None)
+        name = getattr(part, "name", None)
+        if name:
+            attributes.append({"type": kind, "name": str(name)})
+    return attributes
+
+
 def gift_meta(name: str) -> dict[str, Any]:
-    clean = (name or "").strip() or "Gift"
+    clean = normalize_gift_name(name) or "Gift"
     override = _override_for(clean) or {}
     return {
         "name": clean,

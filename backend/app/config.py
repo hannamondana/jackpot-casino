@@ -33,14 +33,8 @@ CASE_COOLDOWN_SECONDS = int(os.getenv("CASE_COOLDOWN_SECONDS", "10"))
 CASES_ENABLED = os.getenv("CASES_ENABLED", "1") == "1"
 UPGRADE_ENABLED = os.getenv("UPGRADE_ENABLED", "0") == "1"
 
-# Pyrogram userbot that receives NFT gift payments for the casino.
-USERBOT_API_ID = os.getenv("USERBOT_API_ID", "")
-USERBOT_API_HASH = os.getenv("USERBOT_API_HASH", "")
-USERBOT_PHONE = os.getenv("USERBOT_PHONE", "")
-USERBOT_PHONE_CODE = os.getenv("USERBOT_PHONE_CODE", "")
-USERBOT_SESSION = os.getenv("USERBOT_SESSION", "userbot")
-USERBOT_TARGET_BOT = os.getenv("USERBOT_TARGET_BOT", "jackpotcas")
-USERBOT_ENABLED = os.getenv("USERBOT_ENABLED", "1") == "1"
+# Username of the casino bot that receives NFT gift payments (@jackpotcas).
+CASINO_BOT_USERNAME = os.getenv("CASINO_BOT_USERNAME", "jackpotcas")
 
 # NetGram Login Widget bot username shown on the web gate.
 NETGRAM_LOGIN_BOT = os.getenv("NETGRAM_LOGIN_BOT", "jackpotcas")
