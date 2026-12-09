@@ -55,11 +55,16 @@ TELEGRAM_API_BASE=https://api.netgram.su
 WEBAPP_URL=https://${DOMAIN}/
 DATABASE_URL=sqlite+aiosqlite:///${APP_DIR}/backend/jackpot.db
 NODE_ENV=production
-CASES_ENABLED=0
+CASINO_BOT_USERNAME=jackpotbot
+NETGRAM_LOGIN_BOT=jackpotbot
+GIFT_ACCOUNT_USERNAME=jackpotcas
+GIFT_ACCOUNT_ID=
+GIFT_POLL_SECONDS=20
+CASES_ENABLED=1
 UPGRADE_ENABLED=0
 EOF
   chown "$APP_USER:$APP_USER" "$APP_DIR/backend/.env"
-  echo ">>> Заполни TELEGRAM_BOT_TOKEN в $APP_DIR/backend/.env и перезапусти сервис"
+  echo ">>> Заполни TELEGRAM_BOT_TOKEN и GIFT_ACCOUNT_ID в $APP_DIR/backend/.env и перезапусти сервис"
 fi
 
 # systemd unit
@@ -112,6 +117,6 @@ ufw allow 443/tcp
 ufw --force enable || true
 
 echo "=== DONE ==="
-echo "1) Впиши TELEGRAM_BOT_TOKEN в $APP_DIR/backend/.env"
+echo "1) Впиши TELEGRAM_BOT_TOKEN и GIFT_ACCOUNT_ID в $APP_DIR/backend/.env"
 echo "2) systemctl restart jackpotcasino"
 echo "3) Проверь: curl https://${DOMAIN}/health"
