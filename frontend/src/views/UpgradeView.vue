@@ -196,7 +196,7 @@ onBeforeUnmount(clearTimers)
   <div class="page upgrade-view">
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · стол 06</p>
+        <p class="eyebrow">Jackpot Casino · стол 06</p>
         <h1 class="page-title">Апгрейд</h1>
         <p class="page-sub">Меняйте подарок на дороже. Шанс считает сервер: 95% от честного отношения.</p>
       </div>

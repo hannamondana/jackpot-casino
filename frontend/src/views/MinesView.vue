@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
   <div class="page mines-view">
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · стол 04</p>
+        <p class="eyebrow">Jackpot Casino · стол 04</p>
         <h1 class="page-title">Мины</h1>
         <p class="page-sub">Поле 5×5. Позиции мин считает сервер, множитель растёт с каждой безопасной клеткой.</p>
       </div>

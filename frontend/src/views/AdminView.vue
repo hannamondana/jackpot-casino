@@ -156,7 +156,7 @@ onMounted(() => {
   <div class="page admin-view">
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · service</p>
+        <p class="eyebrow">Jackpot Casino · service</p>
         <h1 class="page-title">Админ-панель</h1>
         <p class="page-sub">Доступно только для ID 87 и 332. Все действия пишутся в AdminLog.</p>
       </div>

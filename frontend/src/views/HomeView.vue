@@ -53,7 +53,7 @@ const games = [
     sub: 'Три барабана',
     art: 'slot-machine-sticker-h-Hzp_eD',
     accent: '#de57cc',
-    tag: 'STATS',
+    tag: '777',
   },
 ]
 
@@ -76,7 +76,7 @@ const totalRounds = computed(() => user.stats.rounds)
           <span class="chip live-chip"><i></i> LIVE TABLE</span>
           <span class="chip chip-muted">6 игр</span>
         </div>
-        <h1 class="hero-title gold-text">STATS<br />CASINO</h1>
+        <h1 class="hero-title gold-text">JACKPOT<br />CASINO</h1>
         <p class="hero-sub">
           Пять дисциплин, один банк. Крути кейс, лови множитель, забирай до взрыва.
         </p>
@@ -148,7 +148,7 @@ const totalRounds = computed(() => user.stats.rounds)
     </ul>
 
     <div class="footnote">
-      <span>StatsCasino</span>
+      <span>Jackpot Casino</span>
       <small>демо-режим · виртуальные кредиты</small>
     </div>
   </div>

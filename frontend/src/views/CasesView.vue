@@ -62,10 +62,14 @@ function pickWeighted(prizes) {
   return prizes[prizes.length - 1].name
 }
 
-function buildReel(entry, winnerName) {
+function buildReel(entry, winnerName, nearName = null) {
   const arts = entry.prizes.map((prize) => prize.name)
   const list = Array.from({ length: REEL_LENGTH }, () => arts[Math.floor(Math.random() * arts.length)])
   list[WIN_INDEX] = winnerName
+  if (nearName && nearName !== winnerName) {
+    const nearIndex = WIN_INDEX + (Math.random() < 0.5 ? 1 : -1)
+    if (nearIndex >= 0 && nearIndex < REEL_LENGTH) list[nearIndex] = nearName
+  }
   return list
 }
 
@@ -95,9 +99,7 @@ function targetTransform(index) {
 }
 
 async function openCase() {
-  if (busy.value) return
-  // Cases are parked until the backend finishes the new catalogue.
-  notice.value = true
+  return openCaseLegacy()
 }
 
 async function openCaseLegacy() {
@@ -130,8 +132,9 @@ async function openCaseLegacy() {
     const prize = response.prize || {}
     const art = prize.art || prize.name || activeCase.value.cover
     const meta = giftMeta(art)
+    const nearArt = prize.near_miss?.art || null
 
-    reel.value = buildReel(activeCase.value, art)
+    reel.value = buildReel(activeCase.value, art, nearArt)
     idleMarquee.value = false
     stripStyle.value = { transform: 'translate3d(0,0,0)', transition: 'none' }
     await nextTick()
@@ -146,18 +149,19 @@ async function openCaseLegacy() {
 
     settleTimer = setTimeout(() => {
       spinning.value = false
-      const payout = Number(prize.payout) || 0
+      const value = Number(prize.value) || 0
       result.value = {
         name: prize.name,
         art,
         label: prize.label || meta.label,
         tier: prize.tier || meta.tier,
         multiplier: Number(prize.multiplier) || 0,
-        payout,
+        value,
+        payout: Number(prize.payout) || 0,
         caseName: activeCase.value.name,
         at: Date.now(),
       }
-      if (payout > 0) playWin()
+      if (value > 0) playWin()
     }, SPIN_MS + 120)
   } catch (requestError) {
     loading.value = false
@@ -186,7 +190,7 @@ onBeforeUnmount(() => {
 
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · стол 01</p>
+        <p class="eyebrow">Jackpot Casino · стол 01</p>
         <h1 class="page-title">Кейсы</h1>
         <p class="page-sub">Семь кейсов, вертикальная лента карточек и честные шансы на сервере.</p>
       </div>
@@ -265,9 +269,9 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="reel-controls">
-        <div class="cooldown-line parked">
+        <div class="cooldown-line" :class="{ idle: cooldownLeft === 0 }">
           <span>Статус</span>
-          <b>ВРЕМЕННО НЕ РАБОТАЕТ</b>
+          <b>{{ cooldownLeft > 0 ? `Открытие через ${cooldownLeft} с` : 'Готов к открытию' }}</b>
         </div>
 
         <button class="btn btn-gold btn-block" type="button" :disabled="busy" @click="openCase">
@@ -279,18 +283,18 @@ onBeforeUnmount(() => {
     </section>
 
     <transition name="result-pop">
-      <section v-if="result" class="result-show panel" :class="result.payout > 0 ? 'won' : 'lost'">
+      <section v-if="result" class="result-show panel" :class="result.value > 0 ? 'won' : 'lost'">
         <div class="result-art">
           <GiftAnimation :name="result.art" :speed="1" eager />
         </div>
         <div class="result-main">
           <span class="eyebrow">Выпало</span>
           <h3>{{ result.label }}</h3>
-          <p>{{ result.caseName }} · {{ formatMultiplier(result.multiplier) }}</p>
+          <p>{{ result.caseName }} · сохранено в инвентарь</p>
         </div>
         <div class="result-payout">
-          <span>Выплата</span>
-          <b>+{{ formatStars(result.payout) }} ★</b>
+          <span>Цена</span>
+          <b>{{ formatStars(result.value) }} ★</b>
         </div>
       </section>
     </transition>

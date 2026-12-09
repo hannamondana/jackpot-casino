@@ -139,7 +139,7 @@ onBeforeUnmount(clearTimers)
   <div class="page slots-view">
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · стол 05</p>
+        <p class="eyebrow">Jackpot Casino · стол 05</p>
         <h1 class="page-title">Слоты</h1>
         <p class="page-sub">Три барабана, шесть символов. Три в линию — множитель символа.</p>
       </div>
@@ -155,7 +155,7 @@ onBeforeUnmount(clearTimers)
       </div>
 
       <div class="slots-head">
-        <span class="slots-brand">STATS</span>
+        <span class="slots-brand">JP</span>
         <span class="slots-status" :class="phase">{{ statusLine }}</span>
         <span class="slots-lamp" :class="{ on: phase === 'spinning' || winning }"></span>
       </div>
@@ -163,7 +163,7 @@ onBeforeUnmount(clearTimers)
       <div class="machine">
         <div class="machine-top">
           <span class="lamp"></span>
-          <span class="machine-name">StatsCasino</span>
+          <span class="machine-name">Jackpot Casino</span>
           <span class="lamp"></span>
         </div>
 

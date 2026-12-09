@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Bet, User, utcnow
+from app.models import Bet, TransactionLog, User, UserInventory, utcnow
 
 
 async def lock_user(session: AsyncSession, user_id: int) -> User | None:
@@ -148,3 +148,69 @@ def cooldown_seconds(user: User) -> int:
         return 0
     delta = (user.case_cooldown_until - utcnow()).total_seconds()
     return max(0, int(delta + 0.999))
+
+
+def log_transaction(
+    session: AsyncSession,
+    user_id: int,
+    type_: str,
+    amount: int = 0,
+    *,
+    gift_name: str | None = None,
+    ref_id: str | None = None,
+    detail: dict[str, Any] | None = None,
+) -> TransactionLog:
+    entry = TransactionLog(
+        user_id=user_id,
+        type=type_,
+        amount=int(amount),
+        gift_name=gift_name,
+        ref_id=ref_id,
+        detail=detail,
+    )
+    session.add(entry)
+    return entry
+
+
+def add_inventory_item(
+    session: AsyncSession,
+    user_id: int,
+    *,
+    gift_name: str,
+    label: str,
+    art: str,
+    tier: str,
+    value: int,
+    source: str | None = None,
+    attributes: dict[str, Any] | None = None,
+) -> UserInventory:
+    item = UserInventory(
+        user_id=user_id,
+        gift_name=gift_name,
+        label=label,
+        art=art,
+        tier=tier,
+        value=int(value),
+        status="owned",
+        source=source,
+        attributes=attributes,
+    )
+    session.add(item)
+    return item
+
+
+def inventory_payload(item: UserInventory) -> dict[str, Any]:
+    return {
+        "id": item.id,
+        "gift_name": item.gift_name,
+        "label": item.label,
+        "art": item.art,
+        "tier": item.tier,
+        "value": int(item.value),
+        "status": item.status,
+        "source": item.source,
+        "attributes": item.attributes or {},
+        "created_at": iso(item.created_at),
+        "sold_at": iso(item.sold_at),
+        "withdrawn_at": iso(item.withdrawn_at),
+    }

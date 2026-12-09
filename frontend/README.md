@@ -1,4 +1,4 @@
-# StatsCasino frontend
+# Jackpot Casino frontend
 
 Vue 3 (Composition API) + Pinia + Axios + Vue Router, built with Vite.
 Lottie animations, fonts and 3D/audio assets live in `public/assets/`.

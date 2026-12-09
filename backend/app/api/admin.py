@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
 from app.dependencies import require_admin
+from app.gift_market import _load_overrides, public_catalog, save_overrides
 from app.models import AdminLog, User
 from app.notify import send_message
 from app.security import Identity
@@ -47,6 +48,14 @@ class AmountRequest(BaseModel):
 
 class BroadcastRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+
+
+class GiftPriceRequest(BaseModel):
+    gift_name: str = Field(min_length=1, max_length=128)
+    base_price: int | None = Field(default=None, ge=0, le=10_000_000)
+    label: str | None = Field(default=None, max_length=128)
+    art: str | None = Field(default=None, max_length=128)
+    tier: str | None = Field(default=None, max_length=32)
 
 
 @router.get("/me")
@@ -257,8 +266,36 @@ async def admin_broadcast(
         {"sent": sent, "total": len(user_ids), "message": request.message, "by": identity.id},
     )
     await session.commit()
-    logging.getLogger("statscasino.admin").info("broadcast by %s sent=%s total=%s", identity.id, sent, len(user_ids))
+    logging.getLogger("jackpotcasino.admin").info("broadcast by %s sent=%s total=%s", identity.id, sent, len(user_ids))
     return {"sent": sent, "total": len(user_ids), "by": identity.id}
+
+
+@router.get("/gift-prices")
+async def admin_gift_prices(identity: Identity = Depends(require_admin)) -> dict:
+    return {"items": public_catalog(), "overrides": _load_overrides()}
+
+
+@router.post("/gift-prices")
+async def admin_update_gift_price(
+    request: GiftPriceRequest,
+    identity: Identity = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    overrides = _load_overrides()
+    overrides[request.gift_name] = {
+        key: value
+        for key, value in {
+            "base_price": request.base_price,
+            "label": request.label,
+            "art": request.art,
+            "tier": request.tier,
+        }.items()
+        if value is not None
+    }
+    save_overrides(overrides)
+    admin_log(session, identity.id, "gift_price", None, {"gift_name": request.gift_name, "override": overrides[request.gift_name]})
+    await session.commit()
+    return {"ok": True, "gift_name": request.gift_name, "override": overrides[request.gift_name]}
 
 
 @router.get("/logs")

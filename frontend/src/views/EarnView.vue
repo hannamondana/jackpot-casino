@@ -53,7 +53,7 @@ onBeforeUnmount(() => {
   <div class="page earn-view">
     <header class="view-head">
       <div>
-        <p class="eyebrow">StatsCasino · партнёрка</p>
+        <p class="eyebrow">Jackpot Casino · партнёрка</p>
         <h1 class="page-title">Заработать</h1>
         <p class="page-sub">Пригласите друга и вы получите 10 звезд.</p>
       </div>

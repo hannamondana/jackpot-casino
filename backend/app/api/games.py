@@ -1,4 +1,4 @@
-"""Server-authoritative game endpoints for StatsCasino.
+"""Server-authoritative game endpoints for Jackpot Casino.
 
 Wallet flow: debit on round start, credit on settlement. Outcomes (case prize,
 mines layout, crash point, plinko path, slot reels) are generated here only.
@@ -34,6 +34,7 @@ from app.database import get_session
 from app.dependencies import ensure_not_banned, get_current_user
 from app.models import Bet, User, utcnow
 from app.services import (
+    add_inventory_item,
     cooldown_seconds,
     credit_winnings_atomic,
     record_bet,
@@ -50,7 +51,7 @@ _mines_rounds: dict[str, dict[str, Any]] = {}
 # Catalogue — mirrors src/frontend/src/lib/cases.js
 # ---------------------------------------------------------------------------
 
-CASES: dict[str, dict[str, Any]] = {
+LEGACY_CASES: dict[str, dict[str, Any]] = {
     "bear-ring": {
         "name": "Мишка и Кольцо",
         "price": 160,
@@ -141,6 +142,124 @@ CASES: dict[str, dict[str, Any]] = {
         ],
     },
 }
+# ---------------------------------------------------------------------------
+# Cases — «ИЛИ ИЛИ» near-miss drops and «Особые» weighted cases.
+# `weight` is a percent chance (floats allowed); weight 0 is display-only.
+# ---------------------------------------------------------------------------
+
+CASES: dict[str, dict[str, Any]] = {
+    "either-or-bear-frog": {
+        "name": "ИЛИ ИЛИ · Мишка / Лягушка",
+        "category": "either_or",
+        "price": 180,
+        "cover": "bear",
+        "near_miss": True,
+        "prizes": [
+            {"name": "bear", "gift_name": "Bear", "label": "Мишка", "art": "bear", "tier": "rare", "value": 60, "weight": 100},
+            {"name": "kissed-frog", "gift_name": "Kissed Frog", "label": "Лягушка", "art": "kissed-frog", "tier": "epic", "value": 1500, "weight": 0},
+        ],
+    },
+    "either-or-cup-toy-bear": {
+        "name": "ИЛИ ИЛИ · Кубок / Toy Bear",
+        "category": "either_or",
+        "price": 350,
+        "cover": "arena-gift-COM6Xf24",
+        "near_miss": True,
+        "prizes": [
+            {"name": "arena-gift-COM6Xf24", "gift_name": "Algorithm Cup", "label": "Кубок", "art": "arena-gift-COM6Xf24", "tier": "epic", "value": 120, "weight": 100},
+            {"name": "toy-bear", "gift_name": "Toy Bear", "label": "Toy Bear", "art": "toy-bear", "tier": "legendary", "value": 1800, "weight": 0},
+        ],
+    },
+    "either-or-crystal-westside": {
+        "name": "ИЛИ ИЛИ · Кристалл / Westside Sign",
+        "category": "either_or",
+        "price": 600,
+        "cover": "crystal-ball",
+        "near_miss": True,
+        "prizes": [
+            {"name": "crystal-ball", "gift_name": "Crystal Ball", "label": "Кристалл", "art": "crystal-ball", "tier": "rare", "value": 180, "weight": 100},
+            {"name": "westside-sign", "gift_name": "WestSide Sign", "label": "WestSide Sign", "art": "westside-sign", "tier": "legendary", "value": 4000, "weight": 0},
+        ],
+    },
+    "either-or-cake-cat": {
+        "name": "ИЛИ ИЛИ · Тортик / Scared Cat",
+        "category": "either_or",
+        "price": 999,
+        "cover": "homemade-cake",
+        "near_miss": True,
+        "prizes": [
+            {"name": "homemade-cake", "gift_name": "Homemade Cake", "label": "Тортик", "art": "homemade-cake", "tier": "rare", "value": 300, "weight": 100},
+            {"name": "scared-cat", "gift_name": "Scared Cat", "label": "Scared Cat", "art": "scared-cat", "tier": "legendary", "value": 12000, "weight": 0},
+        ],
+    },
+    "either-or-rocket-peach": {
+        "name": "ИЛИ ИЛИ · Ракета / Персик",
+        "category": "either_or",
+        "price": 1000,
+        "cover": "jack-in-the-box",
+        "near_miss": True,
+        "prizes": [
+            {"name": "jack-in-the-box", "gift_name": "Jack in the Box", "label": "Ракета", "art": "jack-in-the-box", "tier": "rare", "value": 350, "weight": 100},
+            {"name": "peach", "gift_name": "Peach", "label": "Персик", "art": "peach", "tier": "epic", "value": 2500, "weight": 0},
+        ],
+    },
+    "special-bomzh": {
+        "name": "Бомж кейс",
+        "category": "special",
+        "price": 300,
+        "cover": "star-CoPB0XrJ",
+        "near_miss": True,
+        "prizes": [
+            {"name": "scared-cat", "gift_name": "Scared Cat", "label": "Scared Cat", "art": "scared-cat", "tier": "legendary", "value": 12000, "weight": 0.3},
+            {"name": "durov-cap", "gift_name": "Durov Cap", "label": "Durov Cap", "art": "durov-cap", "tier": "legendary", "value": 9000, "weight": 0.3},
+            {"name": "westside-sign", "gift_name": "WestSide Sign", "label": "WestSide Sign", "art": "westside-sign", "tier": "legendary", "value": 11000, "weight": 0.3},
+            {"name": "evil-eye", "gift_name": "Evil Eye", "label": "Evil Eye", "art": "evil-eye", "tier": "epic", "value": 1800, "weight": 5},
+            {"name": "myth-mask", "gift_name": "Myth Mask", "label": "Myth Mask", "art": "myth-mask", "tier": "epic", "value": 2400, "weight": 5},
+            {"name": "sakura-flower", "gift_name": "Sakura Flower", "label": "Sakura Flower", "art": "sakura-flower", "tier": "rare", "value": 1200, "weight": 5},
+            {"name": "9-may-star", "gift_name": "9 May Star", "label": "Звезды", "art": "9-may-star", "tier": "common", "value": 100, "weight": 40},
+            {"name": "bear", "gift_name": "Bear", "label": "Bear", "art": "bear", "tier": "rare", "value": 500, "weight": 30},
+            {"name": "i-love-you", "gift_name": "I love you", "label": "I love you", "art": "i-love-you", "tier": "rare", "value": 700, "weight": 14.1},
+        ],
+    },
+    "special-bears": {
+        "name": "Только мишки",
+        "category": "special",
+        "price": 99,
+        "cover": "bear",
+        "near_miss": True,
+        "prizes": [
+            {"name": "bear", "gift_name": "Bear", "label": "Bear", "art": "bear", "tier": "rare", "value": 500, "weight": 70},
+            {"name": "toy-bear", "gift_name": "Toy Bear", "label": "Toy Bear", "art": "toy-bear", "tier": "legendary", "value": 2500, "weight": 8},
+            {"name": "new-year-s-bear", "gift_name": "New Year's Bear", "label": "New Year's Bear", "art": "new-year-s-bear", "tier": "legendary", "value": 5000, "weight": 5},
+            {"name": "polar-bear", "gift_name": "Polar Bear", "label": "Polar Bear", "art": "polar-bear", "tier": "epic", "value": 2200, "weight": 5},
+            {"name": "clown-bear", "gift_name": "Clown Bear", "label": "Clown Bear", "art": "clown-bear", "tier": "epic", "value": 2000, "weight": 4},
+            {"name": "easter-bear", "gift_name": "Easter Bear", "label": "Easter Bear", "art": "easter-bear", "tier": "epic", "value": 2100, "weight": 3},
+            {"name": "irish-bear", "gift_name": "Irish Bear", "label": "Irish Bear", "art": "irish-bear", "tier": "epic", "value": 2050, "weight": 3},
+            {"name": "zombie-bear", "gift_name": "Zombie Bear", "label": "Zombie Bear", "art": "zombie-bear", "tier": "epic", "value": 2300, "weight": 2},
+        ],
+    },
+    "special-rich": {
+        "name": "Кейс для богатых",
+        "category": "special",
+        "price": 6666,
+        "cover": "swiss-watch",
+        "near_miss": True,
+        "prizes": [
+            {"name": "astral-shard", "gift_name": "Astral Shard", "label": "Astral Shard", "art": "astral-shard", "tier": "legendary", "value": 30000, "weight": 0.05},
+            {"name": "ion-gem", "gift_name": "Ion Gem", "label": "Ion Gem", "art": "ion-gem", "tier": "legendary", "value": 28000, "weight": 0.05},
+            {"name": "swiss-watch", "gift_name": "Swiss Watch", "label": "Swiss Watch", "art": "swiss-watch", "tier": "legendary", "value": 24000, "weight": 0.1},
+            {"name": "westside-sign", "gift_name": "WestSide Sign", "label": "WestSide Sign", "art": "westside-sign", "tier": "legendary", "value": 11000, "weight": 0.1},
+            {"name": "scared-cat", "gift_name": "Scared Cat", "label": "Scared Cat", "art": "scared-cat", "tier": "legendary", "value": 12000, "weight": 0.1},
+            {"name": "love-potion", "gift_name": "Love Potion", "label": "Love Potion", "art": "love-potion", "tier": "epic", "value": 5200, "weight": 6},
+            {"name": "snoop-cigar", "gift_name": "Snoop Cigar", "label": "Snoop Cigar", "art": "snoop-cigar", "tier": "epic", "value": 12000, "weight": 8},
+            {"name": "myth-mask", "gift_name": "Myth Mask", "label": "Myth Mask", "art": "myth-mask", "tier": "epic", "value": 6000, "weight": 10},
+            {"name": "light-sword", "gift_name": "Light Sword", "label": "Light Sword", "art": "light-sword", "tier": "legendary", "value": 26000, "weight": 45},
+            {"name": "swag-bag", "gift_name": "Swag Bag", "label": "Swag Bag", "art": "swag-bag", "tier": "epic", "value": 15000, "weight": 15},
+            {"name": "ginger-cookie", "gift_name": "Ginger Cookie", "label": "Ginger Cookie", "art": "ginger-cookie", "tier": "rare", "value": 4200, "weight": 15.6},
+        ],
+    },
+}
+
 PLINKO_MULTIPLIERS = [10.0, 3.0, 1.6, 1.4, 1.1, 1.0, 0.5, 1.0, 1.1, 1.4, 1.6, 3.0, 10.0]
 PLINKO_ROWS = 12
 
@@ -237,10 +356,12 @@ class UpgradeRequest(BaseModel):
 
 
 def _weighted_pick(entries: list[dict[str, Any]]) -> dict[str, Any]:
-    total = sum(int(entry["weight"]) for entry in entries)
-    roll = secrets.randbelow(total)
+    total = sum(float(entry.get("weight", 0) or 0) for entry in entries)
+    if total <= 0:
+        return entries[-1]
+    roll = secrets.SystemRandom().random() * total
     for entry in entries:
-        roll -= int(entry["weight"])
+        roll -= float(entry.get("weight", 0) or 0)
         if roll < 0:
             return entry
     return entries[-1]
@@ -340,7 +461,7 @@ def _ensure_round_owner(round_state: dict[str, Any], user: User) -> None:
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
-        "game": "StatsCasino",
+        "game": "Jackpot Casino",
         "version": "2.0.0",
         "production": PRODUCTION,
         "crash_growth": CRASH_GROWTH,
@@ -356,16 +477,19 @@ def catalog() -> dict[str, Any]:
             {
                 "id": case_id,
                 "name": case["name"],
+                "category": case.get("category", "standard"),
                 "price": case["price"],
                 "cover": case["cover"],
+                "near_miss": bool(case.get("near_miss")),
                 "prizes": [
                     {
                         "name": prize["name"],
+                        "gift_name": prize.get("gift_name") or prize["name"],
                         "label": prize["label"],
                         "art": prize["art"],
                         "tier": prize["tier"],
                         "value": prize["value"],
-                        "chance": round(prize["weight"] / 100, 4),
+                        "chance": round(float(prize.get("weight", 0) or 0), 4),
                     }
                     for prize in case["prizes"]
                 ],
@@ -417,12 +541,37 @@ async def play_case(
     await _take_bet(session, user, request.bet)
     prize = _weighted_pick(case["prizes"])
     chance_bp = _win_chance_bp(user)
-    if _chance_roll(chance_bp) is False:
+    if case.get("category") != "either_or" and _chance_roll(chance_bp) is False:
         prize = min(case["prizes"], key=lambda item: int(item["value"]))
     value = int(prize["value"])
-    multiplier = round(value / int(case["price"]), 4)
 
-    await credit_winnings_atomic(session, user.id, value)
+    near_miss = None
+    if case.get("near_miss"):
+        expensive = max(case["prizes"], key=lambda item: int(item["value"]))
+        if expensive is not prize and int(expensive["value"]) > value:
+            near_miss = {
+                "name": expensive["name"],
+                "gift_name": expensive.get("gift_name") or expensive["name"],
+                "label": expensive["label"],
+                "art": expensive["art"],
+                "tier": expensive["tier"],
+                "value": int(expensive["value"]),
+            }
+
+    inventory_item = add_inventory_item(
+        session,
+        user.id,
+        gift_name=str(prize.get("gift_name") or prize["name"]),
+        label=str(prize["label"]),
+        art=str(prize["art"]),
+        tier=str(prize["tier"]),
+        value=value,
+        source=f"case:{request.case_id}",
+        attributes={"case_id": request.case_id, "near_miss": near_miss},
+    )
+    await session.flush()
+    inventory_item_id = inventory_item.id
+
     user.case_cooldown_until = utcnow() + timedelta(seconds=CASE_COOLDOWN_SECONDS)
 
     record_bet(
@@ -430,10 +579,18 @@ async def play_case(
         user.id,
         game="case",
         wager=int(case["price"]),
-        multiplier=multiplier,
-        payout=value,
+        multiplier=0.0,
+        payout=0,
         prize=str(prize["label"]),
-        detail={"case_id": request.case_id, "prize": prize["name"], "win_chance_bp": chance_bp},
+        detail={
+            "case_id": request.case_id,
+            "prize": prize["name"],
+            "gift_name": prize.get("gift_name") or prize["name"],
+            "inventory_item_id": inventory_item_id,
+            "gift_value": value,
+            "near_miss": near_miss,
+            "win_chance_bp": chance_bp,
+        },
     )
     await session.commit()
     await session.refresh(user)
@@ -443,11 +600,15 @@ async def play_case(
         "case_id": request.case_id,
         "prize": {
             "name": prize["name"],
+            "gift_name": prize.get("gift_name") or prize["name"],
             "label": prize["label"],
             "art": prize["art"],
             "tier": prize["tier"],
-            "payout": value,
-            "multiplier": multiplier,
+            "value": value,
+            "payout": 0,
+            "multiplier": 0.0,
+            "inventory_item_id": inventory_item_id,
+            "near_miss": near_miss,
         },
         "cooldown_seconds": CASE_COOLDOWN_SECONDS,
         "cooldown_until": user.case_cooldown_until.replace(microsecond=0).isoformat() + "Z"

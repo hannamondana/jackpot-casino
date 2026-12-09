@@ -57,3 +57,45 @@ export function initTelegram() {
     /* running outside Telegram */
   }
 }
+
+const NETGRAM_AUTH_KEY = 'netgram_auth'
+
+export function getNetGramAuth() {
+  try {
+    const raw = window.localStorage.getItem(NETGRAM_AUTH_KEY)
+    if (!raw) return ''
+    const parsed = JSON.parse(raw)
+    if (!parsed?.hash || !parsed?.id || !parsed?.auth_date) return ''
+    return raw
+  } catch {
+    return ''
+  }
+}
+
+export function setNetGramAuth(user) {
+  try {
+    window.localStorage.setItem(NETGRAM_AUTH_KEY, JSON.stringify(user))
+    window.dispatchEvent(new Event('netgram-auth'))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function clearNetGramAuth() {
+  try {
+    window.localStorage.removeItem(NETGRAM_AUTH_KEY)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function hasNetGramAuth() {
+  return Boolean(getNetGramAuth())
+}
+
+if (typeof window !== 'undefined') {
+  window.onNetGramAuth = (user) => {
+    if (user && !user.error) setNetGramAuth(user)
+  }
+  window.onTelegramAuth = window.onNetGramAuth
+}

@@ -1,4 +1,4 @@
-"""Integration smoke test for StatsCasino (SQLAlchemy async + dev auth).
+"""Integration smoke test for Jackpot Casino (SQLAlchemy async + dev auth).
 
 Run from src/backend:
     .venv\\Scripts\\python.exe smoke_test.py
@@ -162,12 +162,12 @@ def run(client: TestClient) -> None:
     catalog = client.get("/api/games/catalog", headers=DEV_HEADERS)
     check(catalog.status_code == 200, catalog.text)
     cases = catalog.json()["cases"]
-    check(len(cases) == 7, "case count mismatch")
-    check([entry["price"] for entry in cases] == [160, 160, 180, 250, 300, 500, 1000], "case prices mismatch")
+    check(len(cases) == 8, "case count mismatch")
+    check([entry["price"] for entry in cases] == [180, 350, 600, 999, 1000, 300, 99, 6666], "case prices mismatch")
     check(len(catalog.json()["gifts"]) == 18, "gift catalogue mismatch")
     chances = {p["name"]: p["chance"] for p in cases[0]["prizes"]}
     check(
-        chances == {"bunny-anim-d6GrZl2p": 0.7, "diamonds-animation-H5_uiRtF": 0.3},
+        chances == {"bear": 100, "kissed-frog": 0},
         "case odds mismatch",
     )
 
@@ -175,18 +175,18 @@ def run(client: TestClient) -> None:
     case = client.post(
         "/api/games/case",
         headers=DEV_HEADERS,
-        json={"case_id": "bear-ring", "bet": 160},
+        json={"case_id": "either-or-bear-frog", "bet": 180},
     )
     check(case.status_code == 200, case.text)
     payload = case.json()
-    check(payload["prize"]["name"] in {"bunny-anim-d6GrZl2p", "diamonds-animation-H5_uiRtF"}, "unexpected case prize")
-    check(payload["balance"] == balance_before_case - 160 + payload["prize"]["payout"], "case wallet mismatch")
+    check(payload["prize"]["name"] in {"bear", "kissed-frog"}, "unexpected case prize")
+    check(payload["balance"] == balance_before_case - 180, "case wallet mismatch")
     check(payload["cooldown_seconds"] == 10, "case cooldown not returned")
 
     blocked = client.post(
         "/api/games/case",
         headers=DEV_HEADERS,
-        json={"case_id": "bear-ring", "bet": 160},
+        json={"case_id": "either-or-bear-frog", "bet": 180},
     )
     check(blocked.status_code == 429, "cooldown not enforced")
 
@@ -200,7 +200,7 @@ def run(client: TestClient) -> None:
     reopened = client.post(
         "/api/games/case",
         headers=DEV_HEADERS,
-        json={"case_id": "bear-ring", "bet": 160},
+        json={"case_id": "either-or-bear-frog", "bet": 180},
     )
     check(reopened.status_code == 200, "cooldown reset did not free the case")
     print("case + cooldown ok")
@@ -212,7 +212,7 @@ def run(client: TestClient) -> None:
         frozen_case = client.post(
             "/api/games/case",
             headers=DEV_HEADERS,
-            json={"case_id": "bear-ring", "bet": 160},
+            json={"case_id": "either-or-bear-frog", "bet": 180},
         )
         check(frozen_case.status_code == 503, "case freeze gate missing")
         check(frozen_case.json()["detail"] == "ВРЕМЕННО НЕ РАБОТАЕТ", "wrong freeze message")

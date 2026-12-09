@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { getInitData, devAuthHeaders } from '@/lib/auth'
+import { getInitData, getNetGramAuth, devAuthHeaders } from '@/lib/auth'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 
@@ -12,6 +12,8 @@ const client = axios.create({
 client.interceptors.request.use((config) => {
   const initData = getInitData()
   if (initData) config.headers['X-Telegram-Init-Data'] = initData
+  const netgram = getNetGramAuth()
+  if (netgram) config.headers['X-NetGram-Auth'] = netgram
   const dev = devAuthHeaders()
   for (const [key, value] of Object.entries(dev)) config.headers[key] = value
   return config
@@ -53,7 +55,13 @@ export const userApi = {
   me: () => client.get('/me').then((r) => r.data),
   history: (limit = 50) => client.get('/history', { params: { limit } }).then((r) => r.data),
   createDepositInvoice: (amount) => client.post('/wallet/deposit', { amount }).then((r) => r.data),
+  createGiftPaymentCode: () => client.post('/wallet/deposit/gift').then((r) => r.data),
   withdraw: (amount) => client.post('/wallet/withdraw', { amount }).then((r) => r.data),
+  inventory: (status = 'owned', limit = 200) =>
+    client.get('/inventory', { params: { status, limit } }).then((r) => r.data),
+  sellInventory: (itemIds = null) => client.post('/inventory/sell', { item_ids: itemIds }).then((r) => r.data),
+  withdrawInventory: (itemIds = null) => client.post('/inventory/withdraw', { item_ids: itemIds }).then((r) => r.data),
+  giftPrices: () => client.get('/gifts/prices').then((r) => r.data),
 }
 
 export const adminApi = {
@@ -65,6 +73,8 @@ export const adminApi = {
   unban: (payload) => client.post('/admin/unban', payload).then((r) => r.data),
   broadcast: (message) => client.post('/admin/broadcast', { message }).then((r) => r.data),
   logs: (limit = 30) => client.get('/admin/logs', { params: { limit } }).then((r) => r.data),
+  giftPrices: () => client.get('/admin/gift-prices').then((r) => r.data),
+  updateGiftPrice: (payload) => client.post('/admin/gift-prices', payload).then((r) => r.data),
 }
 
 export default client

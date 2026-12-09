@@ -82,8 +82,68 @@ def validate_init_data(raw_init_data: str, bot_token: str, ttl: int = INIT_DATA_
     return payload
 
 
+def validate_widget_auth(raw_payload: str, bot_token: str, ttl: int = INIT_DATA_TTL) -> dict[str, Any]:
+    """Validate NetGram/Telegram Login Widget payload.
+
+    Widget signature: HMAC_SHA256(key=SHA256(bot_token), data_check_string),
+    where data_check_string is every field except ``hash`` sorted by key as
+    ``key=value`` lines joined by ``\\n``.
+    """
+    if not bot_token:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="BOT_TOKEN не настроен")
+    if not raw_payload:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Нет данных виджета")
+
+    try:
+        payload = json.loads(raw_payload)
+    except json.JSONDecodeError as error:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Некорректный JSON виджета") from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Некорректный payload виджета")
+
+    received_hash = payload.get("hash")
+    if not isinstance(received_hash, str) or len(received_hash) != 64:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Подпись виджета отсутствует")
+
+    fields = {
+        str(key): "" if value is None else str(value)
+        for key, value in payload.items()
+        if key != "hash"
+    }
+    if any("\n" in value or "\r" in value for value in fields.values()):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Недопустимые символы в данных виджета")
+
+    data_check_string = "\n".join(f"{key}={fields[key]}" for key in sorted(fields))
+    secret_key = hashlib.sha256(bot_token.encode("utf-8")).digest()
+    calculated = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(calculated, received_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Подпись виджета неверна")
+
+    try:
+        auth_date = int(fields.get("auth_date", "0"))
+        user_id = int(fields.get("id", "0"))
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Некорректные поля виджета") from error
+
+    now = int(time.time())
+    if auth_date <= 0 or now - auth_date > ttl or auth_date > now + 60:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Данные виджета просрочены")
+    if user_id <= 0:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Виджет без user.id")
+
+    payload["_user"] = {
+        "id": user_id,
+        "first_name": fields.get("first_name"),
+        "last_name": fields.get("last_name"),
+        "username": fields.get("username"),
+        "photo_url": fields.get("photo_url"),
+        "language_code": fields.get("language_code"),
+    }
+    return payload
+
+
 async def get_identity(request: Request) -> Identity:
-    """Resolve identity from dev bypass (non-production) or signed initData."""
+    """Resolve identity from dev bypass, NetGram widget or signed initData."""
     dev_token = request.headers.get("x-dev-token", "")
     # Dev bypass is for direct local hits only: anything proxied (Caddy adds
     # X-Forwarded-For) must authenticate with real Telegram initData.
@@ -102,8 +162,22 @@ async def get_identity(request: Request) -> Identity:
         )
 
     if PRODUCTION and dev_token:
-        # Explicitly ignored on production builds; fall through to initData.
+        # Explicitly ignored on production builds; fall through to widget/initData.
         pass
+
+    raw_widget = request.headers.get("x-netgram-auth", "")
+    if raw_widget:
+        payload = validate_widget_auth(raw_widget, BOT_TOKEN)
+        user = payload["_user"]
+        return Identity(
+            id=int(user["id"]),
+            first_name=user.get("first_name"),
+            last_name=user.get("last_name"),
+            username=user.get("username"),
+            photo_url=user.get("photo_url"),
+            language_code=user.get("language_code"),
+            via="netgram",
+        )
 
     raw_init_data = request.headers.get("x-telegram-init-data", "")
     payload = validate_init_data(raw_init_data, BOT_TOKEN)

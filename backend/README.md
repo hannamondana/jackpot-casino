@@ -1,6 +1,6 @@
-# StatsCasino API
+# Jackpot Casino API
 
-FastAPI backend for the StatsCasino Telegram WebApp. Stack: **Python 3.11,
+FastAPI backend for the Jackpot Casino Telegram WebApp. Stack: **Python 3.11,
 FastAPI, SQLAlchemy 2.x async, aiogram 3 (NetGram), aiohttp**.
 
 ## Layout
@@ -60,7 +60,7 @@ so repeated `/start` calls never hit `UNIQUE constraint failed: users.id`. All
 `TelegramRetryAfter.retry_after` and retry; a global `@dp.error()` handler is a
 backstop for the same exception.
 
-`/start` sends `👋 ДОБРО ПОЖАЛОВАТЬ В <b>StatsCasino</b> 🎰` (HTML) with a
+`/start` sends `👋 ДОБРО ПОЖАЛОВАТЬ В <b>Jackpot Casino</b> 🎰` (HTML) with a
 single WebApp button «🎮 Открыть казино» pointing at `WEBAPP_URL`, and upserts
 new users with 0 stars. `/admin` shows a reply keyboard for IDs 87/332 only:
 grant/take balance (FSM: ID → amount), change win chance (FSM: ID → + / − /

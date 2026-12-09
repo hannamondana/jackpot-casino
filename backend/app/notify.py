@@ -14,7 +14,7 @@ from aiogram.types import InlineKeyboardMarkup, LabeledPrice
 
 from app.config import ADMIN_IDS, BOT_API_BASE, BOT_TOKEN
 
-logger = logging.getLogger("statscasino.notify")
+logger = logging.getLogger("jackpotcasino.notify")
 
 _bot: Bot | None = None
 
@@ -74,7 +74,7 @@ async def send_stars_invoice(chat_id: int, amount: int, payload: str) -> bool:
         await asyncio.wait_for(
             bot.send_invoice(
                 chat_id=chat_id,
-                title="Пополнение StatsCasino",
+                title="Пополнение Jackpot Casino",
                 description=f"Пополнение баланса на {amount} звезд",
                 payload=payload,
                 provider_token="", # Для Stars пустая строка

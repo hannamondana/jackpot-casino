@@ -1,15 +1,25 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
+import NetGramLogin from '@/components/NetGramLogin.vue'
 import { useUserStore } from '@/stores/user'
-import { getInitData, initTelegram, isLocalhost } from '@/lib/auth'
+import { getInitData, hasNetGramAuth, initTelegram, isLocalhost } from '@/lib/auth'
 import { useSound } from '@/lib/sound'
 
 const user = useUserStore()
 const { playClick } = useSound()
 
-const externalAccess = computed(() => !import.meta.env.DEV && !isLocalhost() && !getInitData())
+const netgramTick = ref(0)
+const externalAccess = computed(() => {
+  void netgramTick.value
+  return !import.meta.env.DEV && !isLocalhost() && !getInitData() && !hasNetGramAuth()
+})
+
+function onNetGramAuthEvent() {
+  netgramTick.value += 1
+  if (!externalAccess.value) bootstrap()
+}
 
 function onPointerDown(event) {
   const target = event.target
@@ -29,11 +39,13 @@ async function bootstrap() {
 
 onMounted(() => {
   document.addEventListener('pointerdown', onPointerDown, { passive: true })
+  window.addEventListener('netgram-auth', onNetGramAuthEvent)
   bootstrap()
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onPointerDown)
+  window.removeEventListener('netgram-auth', onNetGramAuthEvent)
 })
 </script>
 
@@ -42,8 +54,9 @@ onBeforeUnmount(() => {
     <div class="gate-card">
       <span class="gate-mark" aria-hidden="true">TG</span>
       <h1>Только в Telegram</h1>
-      <p>StatsCasino открывается внутри Telegram Mini App. Запустите бота и нажмите «🎮 Открыть казино».</p>
-      <small>Прямой вход через браузер закрыт.</small>
+      <p>Jackpot Casino открывается внутри Telegram Mini App или через NetGram Login.</p>
+      <NetGramLogin />
+      <small>Прямой вход через браузер закрыт без авторизации.</small>
     </div>
   </div>
 

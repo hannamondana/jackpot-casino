@@ -16,6 +16,11 @@ const items = [
     icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v8M8 12h8',
   },
   {
+    to: '/inventory',
+    label: 'Инвентарь',
+    icon: 'M4 8h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 8l2-3h12l2 3M9 13h6',
+  },
+  {
     to: '/',
     label: 'Главная',
     icon: 'M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.6v-6h-4.8v6H5a1 1 0 0 1-1-1z',
@@ -32,7 +37,7 @@ const activePath = computed(() => route.path)
 
 <template>
   <nav class="bottom-nav" aria-label="Основная навигация">
-    <div class="nav-track nav-track-4">
+    <div class="nav-track nav-track-5">
       <router-link
         v-for="item in items"
         :key="item.to"
@@ -51,8 +56,8 @@ const activePath = computed(() => route.path)
 </template>
 
 <style scoped>
-.nav-track-4 {
-  grid-template-columns: repeat(4, 1fr);
+.nav-track-5 {
+  grid-template-columns: repeat(5, 1fr);
 }
 .nav-item span {
   font-size: 9px;
