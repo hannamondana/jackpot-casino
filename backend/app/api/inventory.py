@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import CASINO_BOT_USERNAME
+from app.config import GIFT_ACCOUNT_USERNAME
 from app.database import get_session
 from app.dependencies import ensure_not_banned, get_current_user
 from app.gift_market import public_catalog
@@ -188,7 +188,7 @@ async def create_gift_payment_code(
     session.add(payment)
     await session.commit()
 
-    bot = f"@{CASINO_BOT_USERNAME.lstrip('@')}"
+    bot = f"@{GIFT_ACCOUNT_USERNAME.lstrip('@')}"
     return {
         "ok": True,
         "code": code,

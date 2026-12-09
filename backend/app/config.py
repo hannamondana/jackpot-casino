@@ -33,8 +33,8 @@ CASE_COOLDOWN_SECONDS = int(os.getenv("CASE_COOLDOWN_SECONDS", "10"))
 CASES_ENABLED = os.getenv("CASES_ENABLED", "1") == "1"
 UPGRADE_ENABLED = os.getenv("UPGRADE_ENABLED", "0") == "1"
 
-# Username of the casino bot that receives NFT gift payments (@jackpotcas).
-CASINO_BOT_USERNAME = os.getenv("CASINO_BOT_USERNAME", "jackpotcas")
+# Username of the casino bot (@jackpotbot).
+CASINO_BOT_USERNAME = os.getenv("CASINO_BOT_USERNAME", "jackpotbot")
 
 # NFT gift payments are sent to a regular NetGram *account* (not a bot).
 # The casino bot polls getUserGifts for this account via the Bot API.
@@ -43,7 +43,7 @@ GIFT_ACCOUNT_ID = int(os.getenv("GIFT_ACCOUNT_ID", "0") or 0)
 GIFT_POLL_SECONDS = int(os.getenv("GIFT_POLL_SECONDS", "20"))
 
 # NetGram Login Widget bot username shown on the web gate.
-NETGRAM_LOGIN_BOT = os.getenv("NETGRAM_LOGIN_BOT", "jackpotcas")
+NETGRAM_LOGIN_BOT = os.getenv("NETGRAM_LOGIN_BOT", "jackpotbot")
 MINE_ROUND_TTL = 3600.0
 CRASH_ROUND_TTL = 3600.0
 

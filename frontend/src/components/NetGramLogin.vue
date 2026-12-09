@@ -4,7 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 const host = ref(null)
 let script = null
 
-const botUsername = import.meta.env.VITE_NETGRAM_LOGIN_BOT || 'jackpotcas'
+const botUsername = import.meta.env.VITE_NETGRAM_LOGIN_BOT || 'jackpotbot'
 
 function loadWidget() {
   if (!host.value || script) return
