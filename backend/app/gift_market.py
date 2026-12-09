@@ -233,12 +233,18 @@ def normalize_gift_name(raw: str | None) -> str:
     return clean
 
 
+def _field(obj: Any, key: str) -> Any:
+    if isinstance(obj, dict):
+        return obj.get(key)
+    return getattr(obj, key, None)
+
+
 def attributes_from_unique_gift(gift: Any) -> list[dict[str, Any]]:
     """Convert a NetGram ``UniqueGift`` model/symbol/backdrop into price modifiers."""
     attributes: list[dict[str, Any]] = []
     for kind in ("model", "symbol", "backdrop"):
-        part = getattr(gift, kind, None)
-        name = getattr(part, "name", None)
+        part = _field(gift, kind)
+        name = _field(part, "name")
         if name:
             attributes.append({"type": kind, "name": str(name)})
     return attributes

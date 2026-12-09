@@ -17,6 +17,7 @@ from app.api.games import router as games_router
 from app.api.inventory import router as inventory_router
 from app.api.users import router as users_router
 from app.database import init_db
+from app.gift_poller import run_gift_poller
 from app.notify import close_bot
 
 # Импортируем бота и диспетчер для запуска в фоне
@@ -39,12 +40,14 @@ async def lifespan(_: FastAPI):
     
     # 2. ЗАПУСК БОТА В ФОНОВОМ РЕЖИМЕ (только если задан TELEGRAM_BOT_TOKEN)
     polling_task = asyncio.create_task(run_bot()) if bot is not None else None
+    gift_poll_task = asyncio.create_task(run_gift_poller())
     
     yield
     
-    # 3. Остановка бота при выключении сервера
+    # 3. Остановка бота и поллера при выключении сервера
     if polling_task is not None:
         polling_task.cancel()
+    gift_poll_task.cancel()
     if bot is not None:
         await bot.session.close()
     await close_bot()

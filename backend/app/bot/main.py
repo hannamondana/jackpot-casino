@@ -31,16 +31,14 @@ from sqlalchemy.exc import IntegrityError
 
 from app.config import ADMIN_IDS, BOT_API_BASE, BOT_TOKEN, WEBAPP_URL
 from app.database import SessionLocal, init_db
-from app.gift_market import attributes_from_unique_gift, normalize_gift_name, price_for_gift
-from app.models import AdminLog, Bet, PaymentCode, User, Withdrawal, utcnow
-from app.services import admin_log, log_transaction
+from app.gift_payments import claim_gift_payment, describe_gift_payload, find_payment_code
+from app.models import AdminLog, Bet, User, Withdrawal
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("jackpotcasino.bot")
 
 REFERRAL_RE = re.compile(r"roulette_inviteCode(\d+)_adSegmentCodefriends")
 REFERRAL_REWARD = 10
-PAYMENT_CODE_RE = re.compile(r"#\s*([A-Z0-9]{4})", re.IGNORECASE)
 
 session = AiohttpSession(api=TelegramAPIServer.from_base(BOT_API_BASE))
 dp = Dispatcher(storage=MemoryStorage())
@@ -258,123 +256,34 @@ async def on_successful_payment(message: Message) -> None:
     )
 
 
-def _describe_gift(message: Message) -> dict:
-    """Extract name, price modifiers and floor price from a gift service message."""
+def _describe_gift(message: Message) -> dict | None:
+    """Normalize a gift service message into shared gift-payment payload."""
     if message.unique_gift is not None:
-        info = message.unique_gift
-        gift = info.gift
-        name = normalize_gift_name(gift.base_name or gift.name or "") or "Unique Gift"
-        attributes = attributes_from_unique_gift(gift)
-        floor = getattr(info, "last_resale_star_count", None) or 0
-        extra = {
-            "gift_id": gift.gift_id,
-            "unique_name": gift.name,
-            "number": gift.number,
-            "model": getattr(getattr(gift, "model", None), "name", None),
-            "symbol": getattr(getattr(gift, "symbol", None), "name", None),
-            "backdrop": getattr(getattr(gift, "backdrop", None), "name", None),
-        }
+        payload = {"unique_gift": message.unique_gift.model_dump(mode="json", by_alias=True, exclude_none=True)}
+    elif message.gift is not None:
+        payload = {"gift": message.gift.model_dump(mode="json", by_alias=True, exclude_none=True)}
     else:
-        info = message.gift
-        gift = info.gift
-        sticker = getattr(gift, "sticker", None)
-        raw_name = None
-        for candidate in (
-            getattr(gift, "id", None),
-            getattr(sticker, "emoji", None),
-            getattr(sticker, "custom_emoji_id", None),
-            getattr(sticker, "file_unique_id", None),
-        ):
-            if candidate and not str(candidate).isdigit():
-                raw_name = str(candidate)
-                break
-        name = normalize_gift_name(raw_name) or "Gift"
-        attributes = []
-        floor = int(getattr(gift, "star_count", 0) or 0)
-        extra = {
-            "gift_id": getattr(gift, "id", None),
-            "emoji": getattr(sticker, "emoji", None),
-            "star_count": floor,
-        }
-
-    priced = price_for_gift(name, attributes)
-    price = max(int(priced["price"]), int(floor or 0), 1)
-    priced["price"] = price
-    priced["floor"] = int(floor or 0)
-    return {
-        "name": priced["name"],
-        "attributes": attributes,
-        "priced": priced,
-        "comment": getattr(info, "text", None),
-        "extra": {key: value for key, value in extra.items() if value is not None},
-    }
-
-
-async def _claim_gift_payment(
-    *,
-    code: str,
-    gift_name: str,
-    attributes: list[dict],
-    priced: dict,
-    extra: dict,
-    stars: int,
-    sender_id: int | None,
-    message_id: int | None,
-) -> tuple[int, int] | None:
-    async with SessionLocal() as db:
-        result = await db.execute(
-            select(PaymentCode).where(PaymentCode.code == code, PaymentCode.status == "pending")
-        )
-        payment = result.scalar_one_or_none()
-        if payment is None:
-            return None
-
-        payment.status = "claimed"
-        payment.gift_name = gift_name
-        payment.attributes = {"items": attributes, "priced": priced, "gift": extra}
-        payment.stars = stars
-        payment.sender_id = sender_id
-        payment.message_id = message_id
-        payment.claimed_at = utcnow()
-
-        await db.execute(update(User).where(User.id == payment.user_id).values(balance=User.balance + stars))
-        log_transaction(
-            db,
-            payment.user_id,
-            "deposit_gift",
-            stars,
-            gift_name=gift_name,
-            ref_id=code,
-            detail={"sender_id": sender_id, "message_id": message_id, "priced": priced, "gift": extra},
-        )
-        await db.commit()
-        return payment.user_id, stars
+        return None
+    return describe_gift_payload(payload)
 
 
 @dp.message(F.gift | F.unique_gift)
 async def on_gift_payment(message: Message, bot: Bot) -> None:
-    """NFT gift payment: user sends a gift to the bot with ``#CODE`` comment."""
+    """NFT gift payment: user sends a gift with a ``#CODE`` comment."""
     if message.from_user is None:
         return
 
     described = _describe_gift(message)
-    texts = [described["comment"], message.text, message.caption]
-    code = None
-    for text in texts:
-        if not text:
-            continue
-        match = PAYMENT_CODE_RE.search(str(text))
-        if match:
-            code = match.group(1).upper()
-            break
+    if described is None:
+        return
+    code = find_payment_code(described["comment"], message.text, message.caption)
 
-    chat_id = message.chat.id
     if code is None:
-        logger.info("gift without payment code ignored: chat=%s gift=%s", chat_id, described["name"])
+        logger.info("gift without payment code ignored: chat=%s gift=%s", message.chat.id, described["name"])
         return
 
     try:
-        claimed = await _claim_gift_payment(
+        claimed = await claim_gift_payment(
             code=code,
             gift_name=described["name"],
             attributes=described["attributes"],

@@ -144,3 +144,23 @@ Index("ix_payment_codes_user_status", PaymentCode.user_id, PaymentCode.status)
 Index("ix_inventory_user_status", UserInventory.user_id, UserInventory.status)
 Index("ix_inventory_created", UserInventory.created_at)
 Index("ix_transaction_log_user_created", TransactionLog.user_id, TransactionLog.created_at)
+
+
+class GiftEvent(Base):
+    """Seen gift owned by the payment account; prevents reprocessing on polls."""
+
+    __tablename__ = "gift_events"
+
+    signature: Mapped[str] = mapped_column(String(160), primary_key=True)
+    gift_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    gift_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    sender_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    send_date: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    code: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    stars: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    user_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
+Index("ix_gift_events_created", GiftEvent.created_at)
